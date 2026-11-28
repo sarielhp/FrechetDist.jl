@@ -13,7 +13,7 @@ Q = PntSeq([point(0.0, 0.2), point(2.0, 0.2)])
 frechet_c_compute_exact(P, Q)      # 0.8: the exact continuous Fréchet distance
 frechet_c_decide_exact(P, Q, 0.8)  # true: is the distance at most 0.8?
 
-m = frechet_c_compute(P, Q)        # a matching, to relative tolerance 1e-5
+m = frechet_c_compute(P, Q)        # the older algorithm: a matching, to relative tolerance 1e-5
 m.leash, m.lower_bound             # (0.8, 0.8): the distance lies between the two
 
 frechet_c_approx(P, Q, 2.0).leash  # a 2-approximation, much faster on large curves
@@ -56,9 +56,16 @@ curves: comparison with Fred](high_dimensional.md).
 |---|---|
 | The exact distance, as a number | `frechet_c_compute_exact` |
 | The distance to a given precision (default relative 1e-10), fast | `frechet_c_compute_bisect` |
-| The distance with a matching that realizes it, or a guaranteed tolerance | `frechet_c_compute` (default tolerance 1e-5) |
+| The distance with a matching that realizes it | `frechet_c_compute` (default tolerance 1e-5): the older algorithm, see below |
 | A quick estimate with guarantees | `frechet_c_approx` with `approx` = 1.1, 2, … |
 | Whether the distance is at most r | `frechet_c_decide_exact` |
 | Distances of point sequences (time series, samples) | `frechet_d_compute`, `DTW_d_compute` |
 | A sum (integral) instead of a maximum | `SweepDist_compute_refine_mono` |
 | Fewer vertices, within a given distance | `frechet_simplify_to_width`, `frechet_simplify_w_exp` |
+
+!!! warning "frechet_c_compute is the older algorithm"
+    Use `frechet_c_compute_exact` or `frechet_c_compute_bisect` for the distance.
+    `frechet_c_compute` is kept for its matching, but on some inputs its performance is
+    catastrophically bad: on [example 35](https://sarielhp.github.io/FrechetDist.jl/gallery/35/) of the gallery, two zig-zags of 15
+    and 16 vertices, it takes about 16 minutes and 10 GB of memory, against under a millisecond for
+    `frechet_c_compute_exact`.

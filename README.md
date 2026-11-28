@@ -11,13 +11,22 @@ curves in Euclidean space, in low dimensions (the plane, 3D) and in high dimensi
 lets a person and a dog walk along the two curves from start to end, both moving only
 forward.
 
-**Performance.** Approximating the distance is very fast, and `frechet_c_compute` gets
-it to any chosen tolerance (10⁻⁵ by default) together with a matching that realizes it.
-The exact distance, `frechet_c_compute_exact`, is not as fast: it takes quadratic time
-and memory in the number of vertices. On high-dimensional curves it is still much faster
-than the alternatives (below).
+**Performance.** Approximating the distance is very fast, and `frechet_c_compute_bisect`
+gets it to any chosen precision (10⁻¹⁰ by default). The exact distance,
+`frechet_c_compute_exact`, is not as fast: it takes quadratic time and memory in the number
+of vertices. On high-dimensional curves it is still much faster than the alternatives
+(below).
+
+Use these two instead of the older `frechet_c_compute` (a relative tolerance, 10⁻⁵ by
+default, with a matching that realizes the distance): on some inputs its performance is
+catastrophically bad. On [example 35](https://sarielhp.github.io/FrechetDist.jl/gallery/35/) of the gallery, two zig-zags of 15 and
+16 vertices, it takes about 16 minutes and 10 GB of memory, against under a millisecond for
+`frechet_c_compute_exact`.
 
 **Website: <https://sarielhp.github.io/FrechetDist.jl/dev/>**
+
+**Gallery of examples: <https://sarielhp.github.io/FrechetDist.jl/gallery/>**: pairs of curves with their distances, free-space
+diagrams and animated morphings.
 
 ## Features
 
@@ -60,8 +69,8 @@ than the alternatives (below).
   work, with the benchmarks
 - [Curves in Hilbert spaces](https://sarielhp.github.io/FrechetDist.jl/dev/hilbert/)
 - [High-dimensional curves: comparison with Fred](https://sarielhp.github.io/FrechetDist.jl/dev/high_dimensional/)
-- [Examples](https://sarielhp.github.io/FrechetDist.jl/dev/examples/), and
-  [visual examples of output](https://sarielhp.org/p/24/frechet_ve/examples/)
+- [Examples](https://sarielhp.github.io/FrechetDist.jl/dev/examples/), and the
+  [gallery of examples](https://sarielhp.github.io/FrechetDist.jl/gallery/)
 - [Changelog](https://sarielhp.github.io/FrechetDist.jl/dev/changelog/)
 
 The sources of these pages are in [`docs/src/`](docs/src/).

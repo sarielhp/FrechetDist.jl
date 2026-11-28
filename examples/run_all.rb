@@ -116,7 +116,8 @@ def all_cases = example_cases + higher_cases + long_cases
 
 NOT_RUN = {
   'examples/benchmarks/reproduce.rb (and frog/, datasets/movebank_splice.jl, which it runs)' =>
-    'downloads gigabytes and runs for hours; reproduce.rb --quick checks it (docs/src/reproduce.md)',
+    'downloads gigabytes and runs for about an hour; reproduce.rb --quick checks it (docs/src/reproduce.md)',
+  'examples/webpage/deploy_gallery.rb' => 'publishes the gallery on GitHub Pages',
   'example_higher/download.rb, download_hydraulic.rb, prepare_*.rb' => 'download data',
   'example_higher/fred_curves.py, fred_hydraulic.py' => 'need the Fred Python package'
 }.freeze
@@ -137,7 +138,7 @@ def prepare_inputs(work)
   File.write(File.join(inputs, 'table.csv'), "Input,Exact\n1,0.5\n2,0.25\n")
   File.write(File.join(inputs, 'queries.txt'), "#{repo(QUERY_FILE)}\n")
   # generate_examples skips the examples whose directory exists: build example 02 only.
-  (1..41).each { |k| FileUtils.mkdir_p(File.join(work, 'output', format('%02d', k))) unless k == 2 }
+  (1..41).each { |k| FileUtils.mkdir_p(File.join(work, 'output/gallery', format('%02d', k))) unless k == 2 }
 end
 
 def output_files

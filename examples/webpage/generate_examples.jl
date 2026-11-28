@@ -1,11 +1,20 @@
 #! julia
 
-# Builds the examples web page (https://sarielhp.org/p/24/frechet_ve/examples/): for
-# each example of fr_examples.jl, and some curves of data/, the distances under the
-# algorithms of the package, their morphings drawn and animated, and an HTML page,
-# one directory per example (output/01/ ... output/41/).
+# Builds the examples gallery, published on GitHub Pages under gallery/ (see
+# examples/webpage/deploy_gallery.rb): for each example of fr_examples.jl, and some
+# curves of data/, the distances under the algorithms of the package, their free-space
+# diagrams (PNG), their morphings animated in the browser by player.js (each animation
+# is a small data file, not a movie), and an HTML page, one directory per example
+# (output/gallery/01/ ... output/gallery/41/), with an index page
+# (output/gallery/index.html). An example whose directory exists is skipped; remove
+# output/gallery/ to rebuild all of it. The curves of data/ come from
+# `ruby examples/benchmarks/reproduce.rb setup webpage`.
 #
-# Usage: julia --project=examples examples/webpage/generate_examples.jl
+# Usage: julia --project=examples examples/webpage/generate_examples.jl [full35]
+# By default example 35 gets only its exact distance. full35 rebuilds its full page
+# instead, with frechet_c_compute and the morphings: not recommended, as it takes well
+# over half an hour and more than 10 GB of memory (the limits of the refinement of
+# frechet_c_compute, kept on record).
 
 # Originally contributed by S. Har-Peled
 # under MIT License
@@ -77,21 +86,230 @@ include("../common/graphics.jl")
 FrechetStr::String = "Fréchet";
 
 
-function test_command(cmds...)
-    for cmd in cmds
-        #        println( "cmd: ", cmd );
-        if (Sys.which(cmd) == nothing)
-            println(
-                "Error:\n\t" * "Required system commad [",
-                cmd,
-                "] not found.\n\n" *
-                "Please install, and try again!\n\n" *
-                "If you are missing \"convert\", this is provided " *
-                "by ImageMagic.\n\n",
-            )
-            exit(-1)
-        end
+const GALLERY = "output/gallery/"
+
+# The animations: data files for player.js (see there), with coordinates scaled to
+# integers in [0, PLAYER_RES].
+const PLAYER_RES = 10_000
+
+function player_coords(io, pts, lo, scale)
+    print(io, "[")
+    for (i, p) in enumerate(pts)
+        i > 1 && print(io, ",")
+        print(
+            io,
+            round(Int, (p[1] - lo[1]) * scale),
+            ",",
+            round(Int, (p[2] - lo[2]) * scale),
+        )
     end
+    print(io, "]")
+end
+
+# Writes dir/name.js, the animation of the morphing m: "leash" (the two points and the
+# leash between them) or "morph" (the curve morphing P into Q).
+function write_player(
+    dir::String,
+    name::String,
+    m::Morphing;
+    mode::String = "leash",
+    vertices::Bool = false,
+    seconds::Real = 20,
+)
+    pout, qout = Morphing_as_polygons(m)
+    bb = BBox2F()
+    bound!(bb, m.P)
+    bound!(bb, m.Q)
+    lo = bottom_left(bb)
+    scale =
+        PLAYER_RES /
+        max(BasicCompGeometry.width(bb, 1), BasicCompGeometry.width(bb, 2), 1e-300)
+    open(joinpath(dir, name * ".js"), "w") do io
+        # FD_DATA (player.js) keeps the data, for animations that reuse it (write_player_alias).
+        print(io, "FD_DATA[\"", name, "\"] = {mode: \"", mode, "\", vertices: ", vertices)
+        print(io, ", seconds: ", round(seconds; digits = 1), ",\nP: ")
+        player_coords(io, m.P, lo, scale)
+        print(io, ",\nQ: ")
+        player_coords(io, m.Q, lo, scale)
+        print(io, ",\np: ")
+        player_coords(io, pout, lo, scale)
+        print(io, ",\nq: ")
+        player_coords(io, qout, lo, scale)
+        println(io, "};")
+        println(io, "FDPlayer.create(\"", name, "\", FD_DATA[\"", name, "\"]);")
+    end
+end
+
+# Writes dir/name.js, the animation of the data of the animation `source` (written by
+# write_player, earlier in the same page) in another mode.
+function write_player_alias(dir::String, name::String, source::String; mode::String)
+    open(joinpath(dir, name * ".js"), "w") do io
+        println(
+            io,
+            "FDPlayer.create(\"$name\", Object.assign({}, FD_DATA[\"$source\"], {mode: \"$mode\", seconds: 20}));",
+        )
+    end
+end
+
+# Compresses the PNG files under dir with pngquant (lossy, to a palette; the diagrams
+# have few colors), if it is installed: about a third of the size.
+function compress_pngs(dir::String)
+    if Sys.which("pngquant") === nothing
+        println("pngquant not found: the PNG files are not compressed")
+        return
+    end
+    for (root, _, files) in walkdir(dir), f in files
+        endswith(f, ".png") || continue
+        path = joinpath(root, f)
+        run(
+            ignorestatus(
+                `pngquant --quality=70-95 --speed 1 --strip --skip-if-larger --force --ext .png $path`,
+            ),
+        )
+    end
+end
+
+# The place of the animation name (written by write_player) in a page.
+html_player(fl, name::String) =
+    write(fl, "<div id=\"$name\"></div>\n<script src=\"$name.js\"></script>\n")
+
+# The index of the gallery: the title and the curves of every example.
+function write_gallery_index()
+    dirs = sort(filter(d -> isfile(joinpath(GALLERY, d, "index.html")), readdir(GALLERY)))
+    cp(joinpath(@__DIR__, "player.js"), joinpath(GALLERY, "player.js"); force = true)
+    fl = html_open_w_file(
+        joinpath(GALLERY, "index.html"),
+        "FrechetDist.jl: examples";
+        root = "",
+    )
+    println(fl, "<h1>FrechetDist.jl: examples</h1>")
+    println(
+        fl,
+        "<p>Pairs of curves, and the distances and morphings that " *
+        "<a href=\"https://github.com/sarielhp/FrechetDist.jl\">FrechetDist.jl</a> " *
+        "computes for them. Made by <code>examples/webpage/generate_examples.jl</code>; " *
+        "see the <a href=\"../dev/\">manual</a>.</p>",
+    )
+    println(
+        fl,
+        "<p>For each example: the number of vertices of the two curves, their exact " *
+        "Fréchet distance, and the time (in seconds) of " *
+        "<code>frechet_c_compute_exact</code> (exact) and of " *
+        "<code>frechet_c_compute</code> (within a factor 1 + 10<sup>-5</sup>). $TIMES_NOTE</p>",
+    )
+    println(fl, "<table>")
+    println(
+        fl,
+        "<tr><th>Curves</th><th>Example</th><th>#P</th><th>#Q</th><th>Distance</th>" *
+        "<th>Exact (s)</th><th>frechet_c_compute (s)</th></tr>",
+    )
+    for d in dirs
+        html = read(joinpath(GALLERY, d, "index.html"), String)
+        m = match(r"<h1>(.*?)</h1>"s, html)
+        title = m === nothing ? d : m.captures[1]
+        cells = summary_cells(joinpath(GALLERY, d))
+        println(
+            fl,
+            "<tr><td><a href=\"$d/\"><img src=\"$d/curves.png\" width=\"200\"></a></td>" *
+            "<td style=\"text-align:left\"><a href=\"$d/\">$title</a></td>" *
+            join(("<td>$c</td>" for c in cells)) *
+            "</tr>",
+        )
+    end
+    println(fl, "</table>")
+    html_close(fl)
+end
+
+const EXACT_LABEL = "Fréchet, exact (<code>frechet_c_compute_exact</code>)"
+const APPROX_LABEL = "Fréchet, within 1 + 10<sup>-5</sup> (<code>frechet_c_compute</code>)"
+const TIMES_NOTE =
+    "Times are wall-clock seconds of one run, single-threaded, on the machine that " *
+    "built the gallery (after compilation)."
+
+seconds_str(t::Real) = @sprintf("%.3g", t)
+
+# The summary of an example, for the index: the sizes, the exact distance, and the
+# times of frechet_c_compute_exact and frechet_c_compute (NaN when it was not run).
+function write_summary(prefix, P, Q, d_exact, t_exact, t_c)
+    open(joinpath(prefix, "summary.txt"), "w") do io
+        println(io, cardin(P), " ", cardin(Q), " ", d_exact, " ", t_exact, " ", t_c)
+    end
+end
+
+function summary_cells(dir)
+    path = joinpath(dir, "summary.txt")
+    isfile(path) || return fill("", 5)
+    np, nq, d, tx, tc = split(strip(read(path, String)))
+    tc_s = isnan(parse(Float64, tc)) ? "not run" : seconds_str(parse(Float64, tc))
+    return [
+        np,
+        nq,
+        @sprintf("%.6g", parse(Float64, d)),
+        seconds_str(parse(Float64, tx)),
+        tc_s,
+    ]
+end
+
+# Compiles the timed functions on small curves, so that no time includes compilation.
+function warm_up()
+    P = PntSeq2F([Point2F(0.0, 0.0), Point2F(1.0, 0.5), Point2F(2.0, 0.0)])
+    Q = PntSeq2F([Point2F(0.0, 1.0), Point2F(1.0, 0.2), Point2F(2.0, 1.0)])
+    frechet_c_compute(P, Q, true)
+    frechet_c_compute_exact(P, Q)
+    frechet_ve_r_compute(P, Q)
+    return nothing
+end
+
+# The page of an example on which only the exact distance is computed (note explains
+# why): the curves, the distance and its time.
+function create_exact_demo(title::String, prefix::String, poly_a, poly_b, note::String)
+    println("Creating: ", title)
+    mkpath(prefix)
+    write_plt(prefix * "poly_a.txt", poly_a)
+    write_plt(prefix * "poly_b.txt", poly_b)
+    output_polygons_to_file([poly_a, poly_b], prefix * "curves.png", false; u_width = 10.0)
+    t_exact = @elapsed d_exact = frechet_c_compute_exact(poly_a, poly_b)
+    write_summary(prefix, poly_a, poly_b, d_exact, t_exact, NaN)
+    fl = html_open_w_file(prefix * "index.html", prefix)
+    println(fl, "<h1>", title, "</h1>\n<hr>\n<img src=\"curves.png\" />\n<hr>")
+    println(fl, note, "\n<hr>")
+    println(
+        fl,
+        "<table><tr><th>Curves</th><th># Vertices</th></tr>" *
+        "<tr><td><a href=\"poly_a.txt\">P</a></td><td>$(cardin(poly_a))</td></tr>" *
+        "<tr><td><a href=\"poly_b.txt\">Q</a></td><td>$(cardin(poly_b))</td></tr></table><hr>",
+    )
+    println(
+        fl,
+        "<table><tr><th>Distance</th><th>Value</th><th>Time (s)</th></tr>" *
+        "<tr><td>$EXACT_LABEL</td><td>$d_exact</td><td>$(seconds_str(t_exact))</td></tr>" *
+        "</table>",
+    )
+    println(fl, TIMES_NOTE)
+    html_close(fl)
+    compress_pngs(prefix)
+end
+
+# The full page of example 35, with frechet_c_compute and the morphings, replacing the
+# exact-only one: well over half an hour and more than 10 GB of memory.
+function full_example_35()
+    println(
+        "full35: the full page of example 35. Not recommended: frechet_c_compute alone " *
+        "takes about 16 minutes and 10 GB on it, and the page runs more such computations.",
+    )
+    prefix = GALLERY * "35/"
+    rm(prefix; recursive = true, force = true)
+    P, Q = example_35()
+    create_demo(
+        "Example 35: Zig zag zog",
+        prefix,
+        P,
+        Q,
+        false,
+        true,
+        "Zig zag zog...",
+        true,
+    )
 end
 
 
@@ -579,13 +797,6 @@ end
 ########################################################################
 
 
-function create_movie(P::PntSeq{N,T}, Q::PntSeq{N,T}, total_frames, filename, m) where {N,T}
-    #    println( "About to compute the Frechet distance..." );
-    #    println( "Done!" );
-    output_frechet_movie_mp4(m, filename, total_frames)
-    #    println( "Created  : ", filename );
-    return m
-end
 
 function chop_it(s::String, c)
     while (last(s) == c)
@@ -595,7 +806,8 @@ function chop_it(s::String, c)
 end
 
 
-function html_open_w_file(filename::String, title::String)
+# root: the path from the page to the top of the gallery (where player.js is).
+function html_open_w_file(filename::String, title::String; root::String = "../")
     fl = open(filename, "w")
 
     #println( "Writing file\n\n\n\n\n" );
@@ -639,16 +851,14 @@ function html_open_w_file(filename::String, title::String)
         "<TITLE>" *
         title *
         "</TITLE>\n" *
-        "<script type=\"text/x-mathjax-config\">\n" *
-        "MathJax.Hub.Config({ tex2jax: " *
-        "{inlineMath: [[\'\$\',\'\$\'], [\'\\(','\\)']]}" *
-        "});\n" *
+        "<script>\n" *
+        "MathJax = { tex: { inlineMath: [[\'\$\',\'\$\'], [\'\\\\(\',\'\\\\)\']] } };\n" *
         "</script>\n" *
-        "<script type=\"text/javascript\"\n" *
-        "src=\"http://cdn.mathjax.org/mathjax/latest/MathJax.js" *
-        "config=TeX-AMS-MML_HTMLorMML\">\n" *
+        "<script src=\"https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js\">\n" *
         "</script>\n" *
-        "<meta charset=\"UTF-8\">\n" *
+        "<script src=\"" *
+        root *
+        "player.js\"></script>\n" *
         style *
         "</head>",
     )
@@ -668,13 +878,9 @@ function html_close(fl)
     close(fl)
 end
 
-function html_write_video_file(fl, mvname::String, title::String)
-
-    write(fl, "\n<h2>"*title*"</h2>\n\n")
-
-    write(fl, "<video controls autoplay ")
-    write(fl, "   src=\"" * mvname * "\" " * " type=\"video/mp4\" />\n")
-    write(fl, "</video>\n\n")
+function html_write_player(fl, name::String, title::String)
+    write(fl, "\n<h2>" * title * "</h2>\n\n")
+    html_player(fl, name)
 end
 
 
@@ -693,7 +899,6 @@ function draw_m_polygon(m::Morphing2F, curves_out)
         translate!(poly, -p)
     end
 
-    output_polygons_to_file(list, curves_out * ".pdf", true, true)
     output_polygons_to_file(list, curves_out * ".png", false, true)
 end
 
@@ -724,21 +929,6 @@ function create_demo(
     write_plt(prefix * "poly_a.txt", poly_a)
     write_plt(prefix * "poly_b.txt", poly_b)
 
-    filename_curves = prefix*"curves.pdf"
-    f_debug && println("Outputing the curves...")
-    output_polygons_to_file([poly_a, poly_b], filename_curves, true)
-
-    options_svg = [prefix*"curves.pdf", prefix*"curves.svg"]
-    output = read(
-        pipeline(
-            `pdf2svg $options_svg`,
-            stderr = joinpath(example_tmp("convert"), "errs.txt"),
-        ),
-        String,
-    )
-
-    println("Created: ", filename_curves)
-
     local P, Q, m_d, m_d_r, m_ve_r, m_refinments
     local m_d_dtw, m_SweepDist
 
@@ -761,15 +951,13 @@ function create_demo(
     #    fcei = FrechetCExtraInfo( Polygon2F(), Polygon2F(), Vector{Float64}(),
     #                              Vector{Float64}(), false );
 
-    m_c = frechet_c_compute(poly_a, poly_b, true)
-    f_debug && println("A0: frechet_c_compute done...")
+    t_c = @elapsed m_c = frechet_c_compute(poly_a, poly_b, true)
+    t_exact = @elapsed d_exact = frechet_c_compute_exact(poly_a, poly_b)
+    t_ve = 0.0
     if f_draw_ve
-        f_debug && println("A0: frechet_ve_r_compute about to be called...")
-        #println( "Before m_ve_r..." );
-        #@time
-        m_ve_r = frechet_ve_r_compute(poly_a, poly_b)
-        #println( "Iterations: ", m_ve_r.iters );
+        t_ve = @elapsed m_ve_r = frechet_ve_r_compute(poly_a, poly_b)
     end
+    write_summary(prefix, poly_a, poly_b, d_exact, t_exact, t_c)
 
     f_debug && println("A1...")
 
@@ -837,40 +1025,14 @@ function create_demo(
     output_polygons_to_file([poly_a, poly_b], prefix * "curves.png", false; u_width = 10.0)
     f_debug && println("A10.a...")
 
-    f_debug && println("A10.b...")
-    is_mkdir(prefix*"ortho/")
 
     f_debug && println("A11...")
 
-    if f_draw_ve
-        PU, QU = Morphing_as_polygons(m_ve_r)
-        output_polygons_to_file([PU, QU], prefix*"ve_matching.pdf", true, true, true)
 
-    end
-
-    plot_curves_diagram(poly_a, poly_b, prefix*"diagram.pdf", false, false, false)
     plot_curves_diagram(poly_a, poly_b, prefix*"diagram.png", false, false, false)
-    plot_curves_diagram(
-        poly_a,
-        poly_b,
-        prefix*"diagram_3d.png",
-        false,
-        false,
-        false;
-        f_3d = true,
-    )
 
     f_grid_only_drawn::Bool = false
     if (cardi < 100)
-        plot_curves_diagram(
-            poly_a,
-            poly_b,
-            prefix*"grid_only.pdf",
-            false,
-            false,
-            false;
-            f_draw_grid = true,
-        )
         plot_curves_diagram(
             poly_a,
             poly_b,
@@ -890,7 +1052,7 @@ function create_demo(
         dir = prefix * "steps/"
         is_mkdir(dir)
 
-        fl_s = html_open_w_file(dir * "index.html", "Refinement")
+        fl_s = html_open_w_file(dir * "index.html", "Refinement"; root = "../../")
         for i in eachindex(m_refinements)
             mx = m_refinements[i]
             mm = Morphing_monotonize(mx)
@@ -930,36 +1092,13 @@ function create_demo(
             write(fl_s, "<img src=\"" * base_out * ".png" * "\" />\n")
         end
         html_close(fl_s)
-        println("Generating gif...")
-
-        options = ["-delay", "50", "-loop", "0", dir * "*.png", prefix * "refinements.gif"]
-        outx = read(
-            pipeline(
-                `convert $options`,
-                stderr = joinpath(example_tmp("convert"), "errs.txt"),
-            ),
-            String,
-        )
     end
 
     f_graph_drawn::Bool = false
     if (cardi < 500)
         f_graph_drawn = true
-        plot_curves_diagram(poly_a, poly_b, prefix*"g_diagram.pdf", false, false, true)
         plot_curves_diagram(poly_a, poly_b, prefix*"g_diagram.png", false, false, true)
 
-        plot_curves_diagram(
-            poly_a,
-            poly_b,
-            prefix*"graph_only.pdf",
-            false,
-            false,
-            true,
-            false,
-            nothing,
-            "",
-            true,
-        )
         plot_curves_diagram(
             poly_a,
             poly_b,
@@ -973,20 +1112,9 @@ function create_demo(
             true,
         )
     end
-    plot_curves_diagram(poly_a, poly_b, prefix*"c_diagram.pdf", true, false, false)
     plot_curves_diagram(poly_a, poly_b, prefix*"c_diagram.png", true, false, false)
     if f_draw_ve
-        plot_curves_diagram(poly_a, poly_b, prefix*"ve_r_diagram.pdf", false, true, true)
         plot_curves_diagram(poly_a, poly_b, prefix*"ve_r_diagram.png", false, true, true)
-        plot_curves_diagram(
-            poly_a,
-            poly_b,
-            prefix*"ve_r_diagram_m.pdf",
-            false,
-            true,
-            true;
-            f_draw_monotone = true,
-        )
         plot_curves_diagram(
             poly_a,
             poly_b,
@@ -997,7 +1125,6 @@ function create_demo(
             f_draw_monotone = true,
         )
     end
-    # println( "   ", prefix*"f_c_movie.mp4" );
 
 
 
@@ -1065,25 +1192,29 @@ function create_demo(
     )
     write(fl, "\n<hr>\n")
 
+    B = [
+        EXACT_LABEL string(d_exact) "" seconds_str(t_exact)
+        APPROX_LABEL string(m_c.leash) string(m_c.iters) seconds_str(t_c)
+    ]
     if f_draw_ve
-        B=fill("", (2, 3))
-        B[1, 1] = "Fréchet"
-        B[1, 2] = string(m_c.leash)
-        B[1, 3] = string(m_c.iters)
-        B[2, 1] = "VE Fréchet"
-        B[2, 2] = string(m_ve_r.leash)
-        B[2, 3] = string(m_ve_r.iters)
-        pretty_table(
-            fl,
-            B;
-            column_labels = ["Distance", "Value", "Iters"],
-            allow_html_in_cells = true,
-            style = style_tbl,
-            backend = :html,
+        B = vcat(
+            B,
+            [
+                "VE Fréchet (<code>frechet_ve_r_compute</code>)" string(m_ve_r.leash) string(
+                m_ve_r.iters,
+            ) seconds_str(t_ve)
+            ],
         )
-    else
-        println(fl, "Fréchet distance: ", m_c.leash, "\n\n")
     end
+    pretty_table(
+        fl,
+        B;
+        column_labels = ["Distance", "Value", "Iters", "Time (s)"],
+        allow_html_in_cells = true,
+        style = style_tbl,
+        backend = :html,
+    )
+    println(fl, TIMES_NOTE)
     write(fl, "\n<hr>\n")
 
 
@@ -1091,9 +1222,7 @@ function create_demo(
     ###########################################################
     # Movie
     write(fl, "\n\n<h2>Animation: "*FrechetStr*" morphing</h2>")
-    write(fl, "\n\n <video controls autoplay ")
-    write(fl, "   src=\"f_c_movie.mp4\" type=\"video/mp4\" />\n")
-    write(fl, "</video>\n")
+    html_player(fl, "f_c_movie")
     println(
         fl,
         "<p>\n" *
@@ -1105,14 +1234,11 @@ function create_demo(
 
 
     ###########################################################
-    # Movie: ve_retractable
-    #        "f_ve_r_movie.mp4"
+    # Animation: ve_retractable
 
     if f_draw_ve
         write(fl, "\n\n<h2>Animation: VE Retractable " * FrechetStr * "</h2>")
-        write(fl, "\n\n <video controls autoplay ")
-        write(fl, "   src=\"f_ve_r_movie.mp4\" type=\"video/mp4\" />\n")
-        write(fl, "</video>\n")
+        html_player(fl, "f_ve_r_movie")
         println(
             fl,
             "<p>\n" *
@@ -1134,10 +1260,8 @@ function create_demo(
             fl,
             "\n<hr>\n" *
             "<a href=\"g_diagram.png\">graph + free space</a>\n" *
-            "[<a href=\"g_diagram.pdf\">PDF</a>]\n" *
             " : " *
-            " <a href=\"graph_only.png\">graph</a>\n" *
-            "[<a href=\"graph_only.pdf\">PDF</a>]\n<hr>\n",
+            " <a href=\"graph_only.png\">graph</a>\n<hr>\n",
         )
     end
 
@@ -1172,9 +1296,8 @@ function create_demo(
         println(fl, "<img src=\"polygons_sampled.png\">\n\n")
         println(fl, "<p>\n")
         println(fl, "The resulting morphing - extended to continuous:\n")
-        write(fl, "<p>\n\n <video controls autoplay ")
-        write(fl, "   src=\"discrete_frechet.mp4\" " * "type=\"video/mp4\" />\n")
-        write(fl, "</video>\n")
+        write(fl, "<p>\n\n")
+        html_player(fl, "discrete_frechet")
 
         println(
             fl,
@@ -1189,16 +1312,12 @@ function create_demo(
         println(fl, "<hr>\n\n")
         println(fl, "<h3>The discrete retractable version</h3>\n\n")
         write(fl, "\n\n")
-        write(fl, "<video controls autoplay ")
-        write(fl, "   src=\"discrete_r_frechet.mp4\" " * " type=\"video/mp4\" />\n")
-        write(fl, "</video>\n")
+        html_player(fl, "discrete_r_frechet")
 
         println(fl, "<hr>\n\n")
         println(fl, "<h3>The discrete dynamic time warping</h3>\n\n")
         write(fl, "\n\n")
-        write(fl, "<video controls autoplay ")
-        write(fl, "   src=\"d_dtw.mp4\" " * " type=\"video/mp4\" />\n")
-        write(fl, "</video>\n")
+        html_player(fl, "d_dtw")
 
 
 
@@ -1214,30 +1333,24 @@ function create_demo(
 
     if (f_SweepDist)
         is_mkdir(dir_SweepDist)
-        fl_SweepDist =
-            html_open_w_file(dir_SweepDist * "index.html", "SweepDist distances/morhpings")
-
-        html_write_video_file(
-            fl_SweepDist,
-            "SweepDist.mp4",
-            "SweepDist (not necessarily monotone)",
+        fl_SweepDist = html_open_w_file(
+            dir_SweepDist * "index.html",
+            "SweepDist distances/morhpings";
+            root = "../../",
         )
 
-        html_write_video_file(
+        html_write_player(fl_SweepDist, "SweepDist", "SweepDist (not necessarily monotone)")
+        html_write_player(
             fl_SweepDist,
-            "SweepDist_r_m.mp4",
+            "SweepDist_r_m",
             "SweepDist monotonize via refinement",
         )
 
-
         for i in eachindex(m_SweepDist_vec)
             str_num = @sprintf("%06d", i)
-            mvname = @sprintf("%06d.mp4", i)
-            #output_frechet_movie_mp4( m_SweepDist_vec[ i ],
-            #                 dir_SweepDist * mvname, 400, true );
-            html_write_video_file(
+            html_write_player(
                 fl_SweepDist,
-                mvname,
+                "level_" * str_num,
                 "Level " * str_num * " of SweepDist (splitting edges)<br>\n",
             )
         end
@@ -1324,59 +1437,48 @@ function create_demo(
             "This is easy and fast to do, and is the error \n" *
             "accounted for in the below graphics.<br>",
         )
-        write(fl, "<img src=\"refinements.gif\"><br>\n\n\n")
+        frames = [@sprintf("steps/%06d.png", i) for i in eachindex(m_refinements)]
+        write(
+            fl,
+            "<div id=\"refinements\"></div>\n<script>\nFDPlayer.slides(\"refinements\", [",
+        )
+        write(fl, join(("\"" * f * "\"" for f in frames), ", "))
+        write(fl, "]);\n</script><br>\n\n\n")
         write(fl, "<a href=\"steps/\">More info</a>\n\n")
     end
 
     write(fl, "\n\n<h2>Animation: "*FrechetStr*" morphing as morphing</h2>")
-    write(fl, "\n\n <video controls autoplay ")
-    write(fl, "   src=\"ortho/c.mp4\" type=\"video/mp4\" />\n")
-    write(fl, "</video>\n")
+    html_player(fl, "ortho_c")
 
-    #=
-    if  f_SweepDist
-        println( fl, "<hr>" * "\n" );
-        println( fl, "<h2>SweepDist</h2>\n" );
-        write( fl, "\n\n <video controls autoplay " );
-        write( fl, "   src=\"SweepDist.mp4\" type=\"video/mp4\" />\n" );
-        write( fl, "</video>\n" );
-        println( fl, "<h2>SweepDist refined monotone</h2>\n" );
-        write( fl, "\n\n <video controls autoplay " );
-        write( fl, "   src=\"SweepDist_r_m.mp4\" type=\"video/mp4\" />\n" );
-        write( fl, "</video>\n" );
-    end
-    =#
     html_close(fl)
 
-    println("Generating all the movie files...")
+    # The animations; a pass of the continuous ones takes 8 to 40 seconds, by size.
+    seconds = clamp(total_frames / 20, 8, 40)
     if f_draw_ve
-        create_movie(poly_a, poly_b, total_frames, prefix*"f_ve_r_movie.mp4", m_ve_r)
+        write_player(prefix, "f_ve_r_movie", m_ve_r; seconds = seconds)
     end
-    create_movie(poly_a, poly_b, total_frames, prefix*"f_c_movie.mp4", m_c)
-    output_ortho_frechet_movie_mp4(m_c, prefix*"ortho/c.mp4")
+    write_player(prefix, "f_c_movie", m_c; seconds = seconds)
+    write_player_alias(prefix, "ortho_c", "f_c_movie"; mode = "morph")
     if (f_computed_d)
-        output_frechet_movie_mp4(m_d_dtw, prefix*"d_dtw.mp4", 400, true)
-        output_frechet_movie_mp4(m_d, prefix*"discrete_frechet.mp4", 400, true)
-        output_frechet_movie(m_d, prefix*"discrete_frechet.pdf", 100, true)
-        output_frechet_movie_mp4(m_d_r, prefix*"discrete_r_frechet.mp4", 400, true)
+        write_player(prefix, "d_dtw", m_d_dtw; vertices = true)
+        write_player(prefix, "discrete_frechet", m_d; vertices = true)
+        write_player(prefix, "discrete_r_frechet", m_d_r; vertices = true)
     end
     if f_SweepDist
-        output_frechet_movie_mp4(m_SweepDist, dir_SweepDist * "SweepDist.mp4", 400, true)
-        output_frechet_movie_mp4(
-            m_SweepDist_r_m,
-            dir_SweepDist * "SweepDist_r_m.mp4",
-            400,
-            true,
-        )
-
-        is_mkdir(dir_SweepDist)
+        write_player(dir_SweepDist, "SweepDist", m_SweepDist; vertices = true)
+        write_player(dir_SweepDist, "SweepDist_r_m", m_SweepDist_r_m; vertices = true)
         for i in eachindex(m_SweepDist_vec)
             str_num = @sprintf("%06d", i)
-            mvname = @sprintf("%06d.mp4", i)
-            output_frechet_movie_mp4(m_SweepDist_vec[i], dir_SweepDist * mvname, 400, true)
+            write_player(
+                dir_SweepDist,
+                "level_" * str_num,
+                m_SweepDist_vec[i];
+                vertices = true,
+            )
         end
     end
 
+    compress_pngs(prefix)
 end
 
 
@@ -1424,11 +1526,11 @@ gemb::String = "<a href=\"" * gurl * "\">GeoLife GPS Trajectories</a>";
 
 function gen_example_12()
     (! isfile("data/geolife/5314.txt")) && return
-    (! is_rebuild("output/12")) && return
+    (! is_rebuild("output/gallery/12")) && return
 
     create_demo_files(
         "Example of close curves (GPS tracks)",
-        "output/12/",
+        "output/gallery/12/",
         "data/geolife/5314.txt",
         "data/geolife/5428.txt",
         true,
@@ -1452,7 +1554,7 @@ function gen_example_31()
     poly_b = fill_curve(PntSeq2F(), uheart, 0:0.02:(2.0*pi))
     create_demo(
         "Example 31:Inverse hearts",
-        "output/31/",
+        "output/gallery/31/",
         poly_a,
         poly_b,
         true,
@@ -1463,12 +1565,12 @@ function gen_example_31()
 end
 
 function gen_example_30()
-    (! is_rebuild("output/30")) && return
+    (! is_rebuild("output/gallery/30")) && return
 
     poly_a, poly_b = example_30()
     create_demo(
         "Example 30: ZigZag does not math a Zag",
-        "output/30/",
+        "output/gallery/30/",
         poly_a,
         poly_b,
         true,
@@ -1486,7 +1588,7 @@ function gen_example_14()
     poly_a, poly_b = example_14()
     create_demo(
         "Example 14 the lone zigzag: Refinement in action",
-        "output/14/",
+        "output/gallery/14/",
         poly_a,
         poly_b,
         true,
@@ -1503,7 +1605,7 @@ function gen_example_15()
     poly_a, poly_b = example_15()
     create_demo(
         "Example 15",
-        "output/15/",
+        "output/gallery/15/",
         poly_a,
         poly_b,
         true,
@@ -1516,14 +1618,23 @@ end
 
 function gen_example_16()
     poly_a, poly_b = example_16()
-    create_demo("Example 16", "output/16/", poly_a, poly_b, true, true, "Spirals", true)
+    create_demo(
+        "Example 16",
+        "output/gallery/16/",
+        poly_a,
+        poly_b,
+        true,
+        true,
+        "Spirals",
+        true,
+    )
 end
 
 function gen_example_17()
     poly_a, poly_b = example_17_dtw()
     create_demo(
         "Example 17",
-        "output/17/",
+        "output/gallery/17/",
         poly_a,
         poly_b,
         true,
@@ -1537,7 +1648,7 @@ function gen_example_18()
     poly_a, poly_b = example_18()
     create_demo(
         "Example 18",
-        "output/18/",
+        "output/gallery/18/",
         poly_a,
         poly_b,
         true,
@@ -1548,12 +1659,12 @@ function gen_example_18()
 end
 
 function gen_example_1()
-    (! is_rebuild("output/01")) && return
+    (! is_rebuild("output/gallery/01")) && return
 
     poly_a, poly_b = example_1()
     create_demo(
         "Example 1",
-        "output/01/",
+        "output/gallery/01/",
         poly_a,
         poly_b,
         false,
@@ -1572,7 +1683,7 @@ function gen_example_32()
     poly_a, poly_b = example_32()
     create_demo(
         "Example 32",
-        "output/32/",
+        "output/gallery/32/",
         poly_a,
         poly_b,
         false,
@@ -1598,48 +1709,57 @@ end
 
 
 function rebuild_10()
-    if is_rebuild("output/10")
+    if is_rebuild("output/gallery/10")
         println("Example 10")
         poly_a, poly_b = example_10(3, 7)
-        create_demo("Example 10", "output/10/", poly_a, poly_b, false, true, "", true)
+        create_demo(
+            "Example 10",
+            "output/gallery/10/",
+            poly_a,
+            poly_b,
+            false,
+            true,
+            "",
+            true,
+        )
     end
 end
 
 function gen_example_2()
-    (! is_rebuild("output/02")) && return
+    (! is_rebuild("output/gallery/02")) && return
     println("Example 2")
     poly_a, poly_b = example_2()
-    create_demo("Example 2", "output/02/", poly_a, poly_b)
+    create_demo("Example 2", "output/gallery/02/", poly_a, poly_b)
 end
 
 function gen_example_3()
-    (! is_rebuild("output/03")) && return
+    (! is_rebuild("output/gallery/03")) && return
     println("Example 3")
     poly_a, poly_b = example_3()
-    create_demo("Example 3", "output/03/", poly_a, poly_b)
+    create_demo("Example 3", "output/gallery/03/", poly_a, poly_b)
 end
 
 function gen_example_4()
-    (! is_rebuild("output/04")) && return
+    (! is_rebuild("output/gallery/04")) && return
     println("Example 4")
     poly_a, poly_b = example_4()
-    create_demo("Example 4", "output/04/", poly_a, poly_b)
+    create_demo("Example 4", "output/gallery/04/", poly_a, poly_b)
 end
 
 function gen_example_5()
-    (!is_rebuild("output/05")) && return
+    (!is_rebuild("output/gallery/05")) && return
     println("Example 5")
     poly_a, poly_b = example_5()
-    create_demo("Example 5", "output/05/", poly_a, poly_b, false, true, "", true)
+    create_demo("Example 5", "output/gallery/05/", poly_a, poly_b, false, true, "", true)
 end
 
 function gen_example_6()
-    ! is_rebuild("output/06") && return
+    ! is_rebuild("output/gallery/06") && return
     println("Example 6")
     poly_a, poly_b = example_6()
     create_demo(
         "Example 6: Refinement in action",
-        "output/06/",
+        "output/gallery/06/",
         poly_a,
         poly_b,
         true,
@@ -1653,21 +1773,21 @@ function gen_example_6()
 end
 
 function gen_example_33()
-    ! is_rebuild("output/33") && return
+    ! is_rebuild("output/gallery/33") && return
     println("Example 33")
     poly_a, poly_b = example_10(0, 7)
-    create_demo("Example 33", "output/33/", poly_a, poly_b, false, true, "", true)
+    create_demo("Example 33", "output/gallery/33/", poly_a, poly_b, false, true, "", true)
 end
 
 
 function gen_example_34()
-    (! is_rebuild("output/34")) && return
+    (! is_rebuild("output/gallery/34")) && return
 
     P, Q = example_34()
 
     create_demo(
         "Example 34",
-        "output/34/",
+        "output/gallery/34/",
         P,
         Q,
         false,
@@ -1679,31 +1799,55 @@ end
 
 
 function gen_example_35()
-    (! is_rebuild("output/35")) && return
+    (! is_rebuild("output/gallery/35")) && return
 
     P, Q = example_35()
-    create_demo("Example 35", "output/35/", P, Q, false, true, "Zig zag zog...", true)
+    create_exact_demo(
+        "Example 35: Zig zag zog",
+        "output/gallery/35/",
+        P,
+        Q,
+        "Only the exact distance is computed on this pair. " *
+        "<code>frechet_c_compute</code> is very slow on it: its refinement " *
+        "(<code>frechet_c_approx</code>) keeps growing the two zig-zags, of 15 and 16 " *
+        "vertices. On the machine that built the gallery it took 947 seconds and about " *
+        "10 GB of memory (single-threaded, measured on 2026-11-28), against " *
+        "under a millisecond for <code>frechet_c_compute_exact</code> (below). The page is kept " *
+        "as a record of the limits of that refinement. The full page, with " *
+        "<code>frechet_c_compute</code> and the morphings, can be built with " *
+        "<code>julia --project=examples examples/webpage/generate_examples.jl full35</code>; " *
+        "this is not recommended (well over half an hour, and more than 10 GB of memory).",
+    )
 end
 
 function gen_example_36()
-    (! is_rebuild("output/36")) && return
+    (! is_rebuild("output/gallery/36")) && return
 
     P, Q = example_36()
-    create_demo("Example 36", "output/36/", P, Q, false, true, "Zig zag II", true)
+    create_demo("Example 36", "output/gallery/36/", P, Q, false, true, "Zig zag II", true)
 end
 
 function gen_example_37()
-    (! is_rebuild("output/37")) && return
+    (! is_rebuild("output/gallery/37")) && return
 
     P = read_file("data/characters/2335.txt")
     Q = read_file("data/characters/535.txt")
 
-    create_demo("Example 37", "output/37/", P, Q, false, true, "Character data set", true)
+    create_demo(
+        "Example 37",
+        "output/gallery/37/",
+        P,
+        Q,
+        false,
+        true,
+        "Character data set",
+        true,
+    )
 end
 
 
 function gen_example_38()
-    (! is_rebuild("output/38")) && return
+    (! is_rebuild("output/gallery/38")) && return
     P = peano_curve(3)
     d = 1.0 / length(P)
     Q = hilbert_curve(length(P))
@@ -1711,7 +1855,7 @@ function gen_example_38()
 
     create_demo(
         "Example 38",
-        "output/38/",
+        "output/gallery/38/",
         P,
         Q,
         false,
@@ -1723,7 +1867,7 @@ function gen_example_38()
 end
 
 function gen_example_39()
-    (! is_rebuild("output/39")) && return
+    (! is_rebuild("output/gallery/39")) && return
     P = peano_curve(2)
     #println( "PPP: ", length( P ) );
     #d = 1.0 / length( P );
@@ -1740,7 +1884,7 @@ function gen_example_39()
 
     create_demo(
         "Example 39",
-        "output/39/",
+        "output/gallery/39/",
         P,
         Q,
         false,
@@ -1752,12 +1896,12 @@ function gen_example_39()
 end
 
 function gen_example_40()
-    (! is_rebuild("output/40")) && return
+    (! is_rebuild("output/gallery/40")) && return
 
     P, Q = example_40()
     create_demo(
         "Example 40",
-        "output/40/",
+        "output/gallery/40/",
         P,
         Q,
         false,
@@ -1769,12 +1913,12 @@ end
 
 
 function gen_example_41()
-    (! is_rebuild("output/41")) && return
+    (! is_rebuild("output/gallery/41")) && return
 
     P, Q = example_41()
     create_demo(
         "Example 41",
-        "output/41/",
+        "output/gallery/41/",
         P,
         Q,
         false,
@@ -1786,6 +1930,9 @@ end
 
 
 function generate_examples()
+    warm_up()
+    # Example 35: the exact distance only (frechet_c_compute takes about 16 minutes
+    # and 10 GB on it; see its page).
     gen_example_35()
     gen_example_1()
     gen_example_2()
@@ -1796,33 +1943,33 @@ function generate_examples()
     gen_example_5()
     gen_example_6()
 
-    if is_rebuild("output/07")
+    if is_rebuild("output/gallery/07")
         println("Example 7")
         poly_a, poly_b = example_7()
-        create_demo("Example 7", "output/07/", poly_a, poly_b)
+        create_demo("Example 7", "output/gallery/07/", poly_a, poly_b)
     end
 
-    if is_rebuild("output/08")
+    if is_rebuild("output/gallery/08")
         println("Example 8")
         poly_a, poly_b = example_8_ext(3)
-        create_demo("Example 8 (3)", "output/08/", poly_a, poly_b)
+        create_demo("Example 8 (3)", "output/gallery/08/", poly_a, poly_b)
     end
 
-    if is_rebuild("output/09")
+    if is_rebuild("output/gallery/09")
         println("Example 9")
         poly_a, poly_b = example_9(3, 4)
-        create_demo("Example 9 (double zig-zag 3+4)", "output/09/", poly_a, poly_b)
+        create_demo("Example 9 (double zig-zag 3+4)", "output/gallery/09/", poly_a, poly_b)
     end
 
     rebuild_10()
 
-    if is_rebuild("output/11")
+    if is_rebuild("output/gallery/11")
         println("Example 11")
         # data/010/trajectory/20070910074631
         # data/010/trajectory/20070919122147
         create_demo_files(
             "Example of big curves (GPS tracks)",
-            "output/11/",
+            "output/gallery/11/",
             "data/geolife/8718.txt",
             "data/geolife/1328.txt",
             true,
@@ -1832,41 +1979,41 @@ function generate_examples()
 
     gen_example_12()
 
-    if is_rebuild("output/13")
+    if is_rebuild("output/gallery/13")
         println("Example 13")
         poly_a, poly_b = example_13()
-        create_demo("Example 13 (7 fixed)", "output/13/", poly_a, poly_b)
+        create_demo("Example 13 (7 fixed)", "output/gallery/13/", poly_a, poly_b)
     end
 
-    if is_rebuild("output/14")
+    if is_rebuild("output/gallery/14")
         println("Example 14")
         gen_example_14()
     end
 
-    if is_rebuild("output/15")
+    if is_rebuild("output/gallery/15")
         println("Example 15")
         gen_example_15()
     end
 
-    if is_rebuild("output/16")
+    if is_rebuild("output/gallery/16")
         println("Example 16")
         gen_example_16()
     end
-    if is_rebuild("output/17")
+    if is_rebuild("output/gallery/17")
         println("Example 17")
         gen_example_17()
     end
-    if is_rebuild("output/18")
+    if is_rebuild("output/gallery/18")
         println("Example 18")
         gen_example_18()
     end
 
-    if is_rebuild("output/19")
+    if is_rebuild("output/gallery/19")
         println("Example 19")
         if (isfile("data/birds/1787_1.plt"))
             create_demo_files(
                 "Example of birds migration (GPS tracks)",
-                "output/19/",
+                "output/gallery/19/",
                 "data/birds/1787_1.plt",
                 "data/birds/1787_2.plt",
                 true,
@@ -1875,12 +2022,12 @@ function generate_examples()
         end
     end
 
-    if is_rebuild("output/20")
+    if is_rebuild("output/gallery/20")
         println("Example 20")
         if (isfile("data/birds/1787_1.plt"))
             create_demo_files(
                 "Example II of birds migration (GPS tracks)",
-                "output/20/",
+                "output/gallery/20/",
                 "data/birds/2499_2.plt",
                 "data/birds/2301_4.plt",
                 true,
@@ -1889,12 +2036,12 @@ function generate_examples()
         end
     end
 
-    if is_rebuild("output/21")
+    if is_rebuild("output/gallery/21")
         println("Example 21")
         if (isfile("data/birds/2322_2.plt"))
             create_demo_files(
                 "Example III of birds migration (GPS tracks)",
-                "output/21/",
+                "output/gallery/21/",
                 "data/birds/2322_2.plt",
                 "data/birds/1793_4.plt",
                 true,
@@ -1904,33 +2051,33 @@ function generate_examples()
     end
 
 
-    if is_rebuild("output/22")
+    if is_rebuild("output/gallery/22")
         println("Example 22")
         create_demo_files(
             "Paper example 1 (birds: 1787_1 vs 1797_1",
-            "output/22/",
+            "output/gallery/22/",
             "data/birds/1787_1.plt",
             "data/birds/1797_1.plt",
             true,
             false,
         )
     end
-    if is_rebuild("output/23")
+    if is_rebuild("output/gallery/23")
         println("Example 23")
         create_demo_files(
             "Paper example 2 (birds: 2307_3 vs 2859_3",
-            "output/23/",
+            "output/gallery/23/",
             "data/birds/2307_3.plt",
             "data/birds/2859_3.plt",
             true,
             false,
         )
     end
-    if is_rebuild("output/24")
+    if is_rebuild("output/gallery/24")
         println("Example 24")
         create_demo_files(
             "Paper example 3 (birds: 2322_2 vs 1793_4",
-            "output/24/",
+            "output/gallery/24/",
             "data/birds/2322_2.plt",
             "data/birds/1793_4.plt",
             true,
@@ -1939,59 +2086,59 @@ function generate_examples()
     end
 
 
-    if is_rebuild("output/25")
+    if is_rebuild("output/gallery/25")
         println("Example 25")
         # data/010/trajectory/20080928160000.plt
         # data/010/trajectory/20081219114010.plt
         create_demo_files(
             "Paper example 4: GeoLife 20080928160000 / 20081219114010",
-            "output/25/",
+            "output/gallery/25/",
             "data/geolife/1367_109.txt",
             "data/geolife/1403.txt",
             true,
             false,
         )
     end
-    if is_rebuild("output/26")
+    if is_rebuild("output/gallery/26")
         println("Example 26")
         # data/041/trajectory/20090708221430.plt
         # data/041/trajectory/20090712044248.plt
         create_demo_files(
             "Paper example 5: GeoLife 20090708221430 / 20090712044248",
-            "output/26/",
+            "output/gallery/26/",
             "data/geolife/5578.txt",
             "data/geolife/5585.txt",
             true,
             false,
         )
     end
-    if is_rebuild("output/27")
+    if is_rebuild("output/gallery/27")
         println("Example 27")
         create_demo_files(
             "Paper example 6: Pigeons RH887_1 / RH887_11",
-            "output/27/",
+            "output/gallery/27/",
             "data/pigeons/RH887_1.plt",
             "data/pigeons/RH887_11.plt",
             true,
             true,
         )
     end
-    if is_rebuild("output/28")
+    if is_rebuild("output/gallery/28")
         println("Example 28")
         create_demo_files(
             "Paper example 7: Pigeons C369_5 / C873_6",
-            "output/28/",
+            "output/gallery/28/",
             "data/pigeons/C369_5.plt",
             "data/pigeons/C873_6.plt",
             true,
             false,
         )
     end
-    if is_rebuild("output/29")
+    if is_rebuild("output/gallery/29")
         println("Example 29")
         create_demo_files(
             "Paper example 8: Pigeons C360_10 / C480_9",
-            "output/29/",
+            "output/gallery/29/",
             "data/pigeons/C360_10.plt",
             "data/pigeons/C480_9.plt",
             true,
@@ -2000,17 +2147,17 @@ function generate_examples()
     end
 
 
-    if is_rebuild("output/30")
+    if is_rebuild("output/gallery/30")
         println("Example 30")
         gen_example_30()
     end
 
-    if is_rebuild("output/31")
+    if is_rebuild("output/gallery/31")
         println("Example 31")
         gen_example_31()
     end
 
-    if is_rebuild("output/32")
+    if is_rebuild("output/gallery/32")
         println("Example 32")
         gen_example_32()
     end
@@ -2059,11 +2206,7 @@ end
 
 ####################################################################
 
-test_command("HandBrakeCLI", "ffmpeg", "pdf2svg", "convert");
-
-if ! isdir("output")
-    mkdir("output")
-end
+mkpath(GALLERY)
 
 num_args = length(ARGS);
 
@@ -2071,15 +2214,30 @@ if num_args == 1 && (ARGS[1]=="SD")
     SW_test()
 end
 
+if num_args == 1 && ARGS[1] == "full35"
+    warm_up()
+    full_example_35()
+    write_gallery_index()
+    exit(0)
+end
+
 if num_args == 0
     #    gen_example_6();
 
     generate_examples()
+    write_gallery_index()
     exit(0)
 end
 
 if num_args == 2
-    create_demo_files("output/test/", "output/test/", ARGS[1], ARGS[2], true, false)
+    create_demo_files(
+        "output/gallery/test/",
+        "output/gallery/test/",
+        ARGS[1],
+        ARGS[2],
+        true,
+        false,
+    )
     exit(0)
 end
 

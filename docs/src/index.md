@@ -4,13 +4,21 @@
 
 **Source code: [github.com/sarielhp/FrechetDist.jl](https://github.com/sarielhp/FrechetDist.jl)**
 
+**Gallery of examples: [sarielhp.github.io/FrechetDist.jl/gallery](https://sarielhp.github.io/FrechetDist.jl/gallery/)**: pairs of
+curves with their distances, free-space diagrams and animated morphings.
+
 FrechetDist computes the Fréchet distance between curves in low dimensions (the
 plane, 3D) and in high dimensions (thousands of coordinates). Approximating the
-distance is very fast, and `frechet_c_compute` gets it to any chosen tolerance with a
-matching that realizes it. The exact distance, `frechet_c_compute_exact`, takes
-quadratic time and memory in the number of vertices; on high-dimensional curves it is
-75 to 156 times faster than Fred on all threads (see [High-dimensional curves: comparison with
-Fred](@ref)).
+distance is very fast, and `frechet_c_compute_bisect` gets it to any chosen precision.
+The exact distance, `frechet_c_compute_exact`, takes quadratic time and memory in the
+number of vertices; on high-dimensional curves it is 75 to 156 times faster than Fred on
+all threads (see [High-dimensional curves: comparison with Fred](@ref)).
+
+Use these two instead of the older `frechet_c_compute` (a relative tolerance, 10⁻⁵ by
+default, with a matching that realizes the distance): on some inputs its performance is
+catastrophically bad. On [example 35](https://sarielhp.github.io/FrechetDist.jl/gallery/35/) of the gallery, two zig-zags of 15 and
+16 vertices, it takes about 16 minutes and 10 GB of memory, against under a millisecond for
+`frechet_c_compute_exact`.
 
 - [Installation](installation.md) and [Quick start](quickstart.md)
 - [Implemented algorithms](algorithms.md): every function, grouped by problem

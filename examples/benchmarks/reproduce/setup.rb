@@ -70,7 +70,7 @@ module Setup
   }.freeze
 
   # Data that no benchmark uses, set up by name (`setup webpage`) or with all of them.
-  EXTRAS = { 'webpage' => %i[julia_envs bkn bkn_data characters storks] }.freeze
+  EXTRAS = { 'webpage' => %i[julia_envs bkn bkn_data characters storks geolife pigeons] }.freeze
 
   module_function
 

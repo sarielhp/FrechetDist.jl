@@ -336,14 +336,19 @@ end
 ###########################################################################
 ###########################################################################
 """
-    frechet_c_compute
+    frechet_c_compute(P, Q, f_accept_approx = true, tolerance = 1e-5) -> Morphing
 
-Compute the exact continuous (monotone) Frechet distance between the
-two polygons. It should be reasonably fast.
+The older algorithm for the continuous Fréchet distance: the distance to a relative
+tolerance (`1e-5` by default), with a monotone matching that realizes it.
 
-This function is somewhat slower than the approximate versions. Use it
-only if you really want the exact answer. Consider using
-`frechet_c_approx` instead.
+!!! warning "Use the exact version instead"
+    For the distance, use `frechet_c_compute_exact` (exact) or
+    `frechet_c_compute_bisect` (to a given precision) instead. On some inputs the
+    performance of this function is catastrophically bad: on example 35 of the
+    [gallery](https://sarielhp.github.io/FrechetDist.jl/gallery/35/), two zig-zags of 15 and 16 vertices, it takes about
+    16 minutes and 10 GB of memory, against under a millisecond for `frechet_c_compute_exact`
+    (its refinement keeps growing the curves); on example 36, of 6 and 12 vertices, it
+    takes 15 seconds. Use it only when you need the matching.
 
 The result also carries a certified lower bound, `m.lower_bound`, and
 `m.ratio = m.leash / m.lower_bound` (1 when the distance is exact).

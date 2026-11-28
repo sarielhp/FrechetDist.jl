@@ -36,8 +36,14 @@ to `output/`.
 | `examples/demos/simplify_hausdorff.jl` | A curve and its Hausdorff simplification, drawn |
 | `examples/demos/search_in_dir.jl` | The closest pairs among the `.plt` curves of a directory |
 
-`examples/webpage/`: `examples/webpage/generate_examples.jl` builds the examples web page
-(below) from the curves of `examples/webpage/fr_examples.jl` and the data in `data/`.
+`examples/webpage/`: the [gallery of examples](https://sarielhp.github.io/FrechetDist.jl/gallery/) (below).
+
+| File | Contents |
+|---|---|
+| `examples/webpage/generate_examples.jl` | Builds the gallery in `output/gallery/` from the curves of `examples/webpage/fr_examples.jl` and the data in `data/` |
+| `examples/webpage/fr_examples.jl` | The curves of the examples |
+| `examples/webpage/player.js` | Draws the animated morphings of the gallery in the browser, from small data files (no movies) |
+| `examples/webpage/deploy_gallery.rb` | Publishes `output/gallery/` on GitHub Pages, in `gallery/` of the `gh-pages` branch |
 
 `examples/benchmarks/`: the scripts of [Reproducing the benchmarks](@ref) (the script
 `reproduce.rb`, `frog/`, `cpp_compare/`), and
@@ -96,15 +102,30 @@ ruby examples/benchmarks/run_test_queries.rb sigspatial
 The queries run on one thread; add `--threads` to run them on all threads, which is
 ***much*** faster. The list of query files and the results go to `output/queries/`.
 
-## Generating the examples in the webpage
+## The gallery of examples
 
-To get more interesting outputs, and general the example webpage of
-this page (see
-[here](https://sarielhp.org/p/24/frechet_ve/examples/)), you can run
-the command:
+The [gallery](https://sarielhp.github.io/FrechetDist.jl/gallery/) shows pairs of curves with their distances, free-space
+diagrams, and their morphings animated in the browser. Each example, and the index,
+gives the exact distance and the times of `frechet_c_compute_exact` and
+`frechet_c_compute`. On example 35, two zig-zags of 15 and 16 vertices,
+`frechet_c_compute` takes many minutes and gigabytes of memory (its refinement keeps
+growing the curves), against under a millisecond for `frechet_c_compute_exact`, so its page has only
+the exact distance, as a record of the limits of that refinement.
+`generate_examples.jl full35` builds its full page; this is not recommended, as it takes
+well over half an hour. To build the gallery and publish it:
 ```
+ruby examples/benchmarks/reproduce.rb setup webpage   # the curves of data/
 julia --project=examples examples/webpage/generate_examples.jl
+ruby examples/webpage/deploy_gallery.rb          # shows what would change
+ruby examples/webpage/deploy_gallery.rb --push   # publishes it
 ```
+The generator writes `output/gallery/` and skips the examples whose directory exists
+(remove `output/gallery/` to rebuild all of them). The animations are drawn by
+`player.js` from the curves and the morphing (no movies), the refinement steps are
+PNG frames, the PNG files are compressed with `pngquant` when it is installed, and the
+pages have no PDF files, so the gallery stays small. The deploy
+script copies it to `gallery/` of the `gh-pages` branch, which the docs deployment
+leaves alone; it refuses a gallery over 100 MB.
 
 ## For a minimal example...
 

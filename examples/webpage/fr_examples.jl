@@ -168,8 +168,6 @@ end
 
 
 function example_35()
-    (! is_rebuild("output/35")) && return
-
     delta = 0.01
     rho = 0.1
     h = 0.01
@@ -237,8 +235,6 @@ end
 
 
 function example_41()
-    (! is_rebuild("output/41")) && return
-
     #    delta = 0.01
     rho = 0.1
     h = 0.002
