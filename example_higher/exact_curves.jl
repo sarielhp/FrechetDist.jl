@@ -5,8 +5,10 @@
 # fred_hydraulic.py), if their output files are present.
 #
 # Usage: julia [-t THREADS] example_higher/exact_curves.jl SET [FIRST LAST]
+#        julia [-t THREADS] example_higher/exact_curves.jl hydraulic [CYCLES]
 #   SET = pems or kth (curves FIRST to LAST of data/curves/SET, default 1 to 14), or
-#   hydraulic (the six full curves PS1..PS6, 2205 vertices in ℝ^6000).
+#   hydraulic (the six curves PS1..PS6 in ℝ^6000: their first CYCLES vertices,
+#   default all 2205).
 # Writes output/TAG_exact.csv (a,b,distance,seconds); TAG is e.g. pems_1-14 or
 # hydraulic_2205x6000, as for the other scripts. The tables of frechet_c_compute_exact
 # are built on all of Julia's threads (the result does not depend on their number).
@@ -42,12 +44,13 @@ function read_set(set::String, first::Int, last::Int)
 end
 
 # The hydraulic curves: row j of PSk.txt (6000 tab-separated values) is vertex j.
-function read_hydraulic()
+function read_hydraulic(cycles = typemax(Int))
     curves = map(1:6) do k
         path = joinpath(HYDRAULIC, "PS$k.txt")
         isfile(path) ||
             error("$path is missing; run example_higher/download_hydraulic.rb")
-        Curve([parse.(Float64, split(line, '\t')) for line in eachline(path)])
+        rows = Iterators.take(eachline(path), cycles)
+        Curve([parse.(Float64, split(line, '\t')) for line in rows])
     end
     return string.(1:6), curves
 end
@@ -105,8 +108,9 @@ end
 function main(args)
     set = isempty(args) ? "pems" : args[1]
     if set == "hydraulic"
-        tag = "hydraulic_2205x6000"
-        names, curves = read_hydraulic()
+        names, curves =
+            read_hydraulic(length(args) >= 2 ? parse(Int, args[2]) : typemax(Int))
+        tag = "hydraulic_$(length(curves[1]))x$(length(curves[1].pnts[1]))"
     else
         first, last = length(args) >= 3 ? parse.(Int, args[2:3]) : (1, 14)
         tag = "$(set)_$first-$last"

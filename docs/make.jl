@@ -17,6 +17,9 @@ makedocs(
         "installation.md",
         "quickstart.md",
         "algorithms.md",
+        "decide.md",
+        "exact.md",
+        "hilbert.md",
         "cg.md",
         "frechet_discrete.md",
         "morphing.md",
@@ -25,6 +28,8 @@ makedocs(
         "low_level.md",
         "examples.md",
         "high_dimensional.md",
+        "reproduce.md",
+        "repository.md",
         "changelog.md",
     ],
     # An exported name missing from the manual fails the build; other problems warn.

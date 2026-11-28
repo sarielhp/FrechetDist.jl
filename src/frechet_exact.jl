@@ -709,13 +709,22 @@ critical value; two critical values closer than that cannot be told apart.
 
 Takes any curves the other algorithms take (static or `Vector` points; matrix curves
 are converted); curves of one vertex are allowed.
+
+Also takes curves in a Hilbert space known only through squared distances (for example
+the feature space of a kernel): curves of virtual points of a `HilbertSpace` of
+BasicCompGeometry (`vcurve(S, indices)`), both of the same space. On them the result
+is the smallest `Float64` the decision procedure accepts (the plain sweep with
+`method = :tables`), found by bisection: squared distances place points on a segment
+only roughly when it is much shorter than the distances to it, so its critical values
+are not listed. It agrees with coordinates up to rounding (measured: 5.5e-14 relative
+or less), or to about the length of the shortest segment. See the manual page "Curves in Hilbert spaces".
 """
 function frechet_c_compute_exact(
     P::GPntSeq{N,T,PT},
     Q::GPntSeq{N,T,PT};
     rng::AbstractRNG = Random.default_rng(),
     method::Symbol = :auto,
-)::Float64 where {N,T,PT<:AbstractVector{T}}
+)::Float64 where {N,T,PT<:Union{AbstractVector{T},VPoint}}
     who = "frechet_c_compute_exact"
     check_curves(P, Q, who; min_vertices = 1)
     method in (:auto, :tables) ||

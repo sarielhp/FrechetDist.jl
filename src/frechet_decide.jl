@@ -219,6 +219,13 @@ each other, is still O(n m d).
 
 Takes any curves the other algorithms take (static or `Vector` points; matrix curves
 are converted). Curves of one vertex are allowed. `r` must be finite and non-negative.
+Also takes curves in a Hilbert space known only through squared distances (for
+example the feature space of a kernel): curves of virtual points of a `HilbertSpace`
+of BasicCompGeometry (`vcurve(S, indices)`), both of the same space; then the
+computations use only the cached squared distances of the space, the pieces are
+described by `SausageTree` (a bounding box needs coordinates), and the results agree
+with the same computation on coordinates up to rounding. See the manual page "Curves
+in Hilbert spaces".
 
 # Example
 ```julia
@@ -232,9 +239,10 @@ function frechet_c_decide_exact(
     Q::GPntSeq{N,T,PT},
     r::Real;
     tree::Union{Nothing,Type{<:PieceTree}} = nothing,
-)::Bool where {N,T,PT<:AbstractVector{T}}
+)::Bool where {N,T,PT<:Union{AbstractVector{T},VPoint}}
     check_curves(P, Q, "frechet_c_decide_exact"; min_vertices = 1)
     check_nonnegative(r, "frechet_c_decide_exact", "the distance r")
+    kind = checked_tree(P.pnts, tree === nothing ? default_tree(P.pnts) : tree)
     # The ends must be matched (the sweep's own test, in O(1)).
     r_sq = Float64(r)^2
     (fp_dist_sq(P[1], Q[1]) <= r_sq && fp_dist_sq(P[end], Q[end]) <= r_sq) || return false
@@ -245,7 +253,6 @@ function frechet_c_decide_exact(
        frechet_dist_upper_bound(P, Q) * (1 + 1e-12) <= r
         return true
     end
-    kind = tree === nothing ? default_tree(P.pnts) : tree
     return decide_simplified(P, Q, Float64(r), kind)
 end
 
@@ -270,6 +277,11 @@ uses it is then off.
 
 `frechet_c_decide_exact(A::DecideCurve, B::DecideCurve, r)` gives the same answer as
 `frechet_c_decide_exact(A.P, B.P, r)`.
+
+A curve of virtual points (`vcurve` of a BasicCompGeometry `HilbertSpace`) takes
+`Tree = SausageTree` only; its bounding box is replaced by the ball around its first
+vertex that holds it, and its width by the bound of a scan against the segment joining
+its ends.
 """
 struct DecideCurve{C<:GPntSeq,TR}
     P::C
@@ -298,6 +310,9 @@ function DecideCurve(
     return DecideCurve(P, w, lo, hi, TR(P.pnts))
 end
 
+# Whether frechet_c_decide_exact may compare the prepared curves: the same dimension.
+decide_curves_match(A::DecideCurve, B::DecideCurve) = length(A.lo) == length(B.lo)
+
 # The largest squared distance between a point of A's box and a point of B's.
 function box_far_sq(A::DecideCurve, B::DecideCurve)::Float64
     far = 0.0
@@ -314,9 +329,9 @@ function frechet_c_decide_exact(
     r::Real,
 )::Bool where {C}
     check_nonnegative(r, "frechet_c_decide_exact", "the distance r")
-    length(A.lo) == length(B.lo) || throw(
+    decide_curves_match(A, B) || throw(
         ArgumentError(
-            "frechet_c_decide_exact: the two curves must have the same dimension",
+            "frechet_c_decide_exact: the two curves must have the same dimension (or space)",
         ),
     )
     P, Q = A.P, B.P

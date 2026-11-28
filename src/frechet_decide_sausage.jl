@@ -311,6 +311,9 @@ end
 tight and cheap; above it they grow with the dimension, and sausages do not."""
 const SAUSAGE_TREE_DIM = 64
 
+# The kind of tree the decision uses for p (curves of virtual points refuse box trees).
+checked_tree(_, kind) = kind
+
 "The kind of tree the decision uses for the vertices p, by default (see SAUSAGE_TREE_DIM)."
 default_tree(p) =
     (!isempty(p) && box_dim(p) >= SAUSAGE_TREE_DIM) ? SausageTree : LazyBoxTree

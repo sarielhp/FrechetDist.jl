@@ -1,44 +1,27 @@
+# Julia coverage and --track-allocation output
 *.jl.*.cov
 *.jl.cov
 *.jl.mem
-/Manifest.toml
-distributions
-scripts/
-.ignore/
-c_impl/
-data/
-data
-docs/build/
-output
-various/
-alt_version/
-webpage
-data_old
-
-# DEL_THIS_LINE 31843
-
-# Local scratch data and results
-/combine_last_case.txt
-/data_t
-/geolife_old
-/results
-/snapshot
-/vers
-
-# Large datasets (GitHub rejects files over 100 MB)
-/raw/
-/data_geolife/
-/info/geolife_sorted_by_rt.txt
-
-# Scratch output
-/err
-/geolife.txt
-/geolife_err_*
-/tests.txt
-
-# Julia --track-allocation output
 *.jl.*.mem
+
+# Resolved manifests
+/Manifest.toml
 /examples/Manifest.toml
+/example_higher/Manifest.toml
+
+# Archived scripts and files, kept locally only
+/archive/
+
+# Generated results and documentation
+/output/
+/docs/build/
+
+# Downloaded data (GitHub rejects files over 100 MB)
+/data/
+/raw/
+
+# Local scripts (publishing the examples web page)
+/scripts/
 
 # Editor autosave and lock files
 \#*#
@@ -48,7 +31,6 @@ data_old
 # Claude Code agent worktrees
 /.claude/worktrees/
 
-# Higher-dimensional examples: downloaded motion capture, results, resolved manifest
+# Higher-dimensional examples: downloaded data and results
 /example_higher/data/
 /example_higher/output/
-/example_higher/Manifest.toml

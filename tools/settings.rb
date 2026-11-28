@@ -15,7 +15,8 @@ module ToolSettings
   RELEASE_TAG = false
   GITHUB_REPO = nil # owner/Name.jl for tools/publish; nil reads it from the upstream remote.
   PUBLISH_WORKFLOW = 'CI.yml' # The workflow whose run on the commit must pass before registering.
-  FAST_CHECKS = [].freeze
+  # Every file outside src/ is described in the manual.
+  FAST_CHECKS = [%w[ruby tools/docs_coverage.rb]].freeze
   FULL_CHECKS = [].freeze
   VERIFICATION_INPUTS = ['test/Project.toml', 'docs/Project.toml'].freeze
 end

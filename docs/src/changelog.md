@@ -1,18 +1,36 @@
 # Change log
     What had changed...
 
+Running times quoted in the notes of v3.3.0 and earlier were moved to
+[`docs/archive/old_running_times.md`](https://github.com/sarielhp/FrechetDist.jl/blob/main/docs/archive/old_running_times.md), the archive of old running times: they come
+from one-off measurements that the benchmark script does not reproduce. The
+current, reproducible comparisons are in [Reproducing the benchmarks](@ref). An
+entry marked "old running times: see the archive" had its numbers moved there.
+
+v3.4.0 Release Notes
+====================
+(not yet released; needs BasicCompGeometry 0.7.1)
+
+Added:
+* Curves in a Hilbert space known only through squared distances, such as the feature space of a kernel: `frechet_c_decide_exact`, `frechet_c_compute_bisect` and `frechet_c_compute_exact` take curves of virtual points of a BasicCompGeometry `HilbertSpace` (`vcurve(S, indices)`; the space caches every squared distance it computes). The decision uses `SausageTree`, whose tests need only distances; the free intervals come from the squared distances (the law of cosines, and Kahan's formula for the distance to a line, with a lower bound for segments much shorter than the distances to them). The exact distance on virtual curves is the smallest `Float64` the decision procedure accepts, by bisection (critical values would need positions on short segments, which squared distances do not give accurately). Results agree with the same computations on coordinates up to rounding (on random curves: bisection at rtol 1e-14 within 8.4e-15 relative, the exact distance within 1.8e-15; on curves with near-duplicate vertices, within about the length of the shortest segment). New manual page "Curves in Hilbert spaces", with an action recognition experiment on the 2391 KTH videos (`example_higher/prepare_kth_all.rb`, `kth_classify.jl`, `hilbert_timing.jl`, `hilbert_accuracy.jl`).
+* Manual pages "Deciding, and the distance by bisection" and "The exact distance", with the benchmarks.
+
+Changed:
+* Requires BasicCompGeometry 0.7.1 (`HilbertSpace`, `VPoint`).
+* Curves of points with coordinates: the same results, bit for bit, and the same speed (the 1510 pairs of the frog benchmark, bisection and exact; 80 pairs of video curves in ℝ^1200 and ℝ^19200).
+
 v3.3.0 Release Notes
 ====================
 (November 28, 2026)
 
 Added:
-* `frechet_c_compute_bisect(P, Q; rtol = 1e-10, atol = 0)`: the continuous Fréchet distance to within `max(atol, rtol d) / 2`, by bisection with `frechet_c_decide_exact` on prepared curves. The first decision is at the distance of the end points plus the tolerance, which settles the many pairs whose distance is that of their end points. On the benchmark of Conradi, van der Hoog and Rotenberg (8 sets of real curves, 1510 pairs), single-threaded: 2.0 s in total at `atol = 1e-10` against 14.0 s for the C++ code of Bringmann, Künnemann and Nusser and 49.9 s for CGAL at the same precision.
+* `frechet_c_compute_bisect(P, Q; rtol = 1e-10, atol = 0)`: the continuous Fréchet distance to within `max(atol, rtol d) / 2`, by bisection with `frechet_c_decide_exact` on prepared curves. The first decision is at the distance of the end points plus the tolerance, which settles the many pairs whose distance is that of their end points (old running times: see the archive).
 * `frechet_c_compute_exact(P, Q; method = :auto)`: `method = :tables` makes every decision of the search on the tables, by the plain cell-by-cell sweep, as before.
 * `frechet_c_decide_exact(P, Q, r; tree)`: the description of the curve pieces in the free-space search, `LazyBoxTree`, `BoxTree` or the new `SausageTree` (a segment thickened to contain the piece: its tests need only distances between points, so it does not grow with the dimension). The default is `SausageTree` from dimension 64 on. `DecideCurve(P, Tree; width = false)` skips the width pass.
 
 Changed (same results, bit for bit):
-* `frechet_c_compute_exact`: for long curves in low dimension, a bisection with the fast decision procedure narrows the search to an interval of relative width 1e-10, whose critical values are computed from the coordinates, segment by segment, with the kinetic sweep only on segments where a point can enter, leave, or change order. By default the fast decision procedure then searches them, in O(n + m) memory, without the tables; when one of its checks fails, the tables are computed as before. On the benchmark above: 26.8 s in total, single-threaded, against 120 s before and at least 819 s for the exact C++ code of Conradi et al., faster on every pair. The memory check no longer refuses curves whose tables fit (it charged the random sample, now drawn only when the bisection does not settle the search).
-* `frechet_c_decide_exact`: in the box search of the free space, a box whose top and right edges are each free in one interval has its exits decided from its boundary (the pruning rules of Bringmann et al.), with runs of segments certainly empty or certainly free skipped by arc length. On the decider benchmark of `examples/cpp_compare`: 0.30 to 0.55 times the time of their C++ decider.
+* `frechet_c_compute_exact`: for long curves in low dimension, a bisection with the fast decision procedure narrows the search to an interval of relative width 1e-10, whose critical values are computed from the coordinates, segment by segment, with the kinetic sweep only on segments where a point can enter, leave, or change order. By default the fast decision procedure then searches them, in O(n + m) memory, without the tables; when one of its checks fails, the tables are computed as before (old running times: see the archive). The memory check no longer refuses curves whose tables fit (it charged the random sample, now drawn only when the bisection does not settle the search).
+* `frechet_c_decide_exact`: in the box search of the free space, a box whose top and right edges are each free in one interval has its exits decided from its boundary (the pruning rules of Bringmann et al.), with runs of segments certainly empty or certainly free skipped by arc length (old running times: see the archive).
 
 v3.2.0 Release Notes
 ====================
@@ -24,10 +42,10 @@ Added:
 * Documentation: [High-dimensional curves: comparison with Fred](@ref), on real curves in ℝ^963, ℝ^6000 and ℝ^19200 (`example_higher/exact_curves.jl` computes the exact distances and the errors of the other methods against them).
 
 Changed (same results, bit for bit):
-* `SweepDist_lb_compute`: each segment-segment distance is computed once instead of up to four times (1.5x faster at D = 50, 1.9x at D = 1000).
-* `frechet_d_r_compute`: no second distance computation per cell (1.45x faster at D = 1000).
+* `SweepDist_lb_compute`: each segment-segment distance is computed once instead of up to four times (old running times: see the archive).
+* `frechet_d_r_compute`: no second distance computation per cell (old running times: see the archive).
 * `SweepDist_compute`, `Morphing_monotonize`: fewer copies of points (25% less memory for `Vector` points).
-* `frechet_width_approx` and the simplifiers on `Vector` points: the nearest point on the spine is created only when it moves forward, into one buffer (no allocation per vertex; `frechet_simplify_to_cardin` 20% faster at D = 1000, with 60% less memory).
+* `frechet_width_approx` and the simplifiers on `Vector` points: the nearest point on the spine is created only when it moves forward, into one buffer (no allocation per vertex) (old running times: see the archive).
 * `example_higher/`: `FRECHET_TOL` also sets the tolerance of `fred_curves.py`; results at a tolerance other than 1e-9 go to files with it in their names.
 
 v3.1.0 Release Notes
@@ -35,7 +53,7 @@ v3.1.0 Release Notes
 (November 26, 2026)
 
 Added:
-* Curves with `Vector` points of run-time length (`GPntSeq{AnyDim,Float64,Vector{Float64}}`, BasicCompGeometry 0.7): every algorithm runs on them (the polygon hierarchy, `ph_init`, takes static points only), compiling once for every dimension; above about D = 128 they are faster than static points, which take seconds to minutes to compile at D = 1000 to 6000. Matrix curves (`MatVecPntSeq`) and mixed point types are converted on entry. Results agree with static points up to rounding.
+* Curves with `Vector` points of run-time length (`GPntSeq{AnyDim,Float64,Vector{Float64}}`, BasicCompGeometry 0.7): every algorithm runs on them (the polygon hierarchy, `ph_init`, takes static points only), compiling once for every dimension (old running times: see the archive). Matrix curves (`MatVecPntSeq`) and mixed point types are converted on entry. Results agree with static points up to rounding.
 
 Changed:
 * `Morphing{N,T,PT}`, `EventPoint{N,T,PT}` and the search contexts take the point type as a third parameter; `Morphing2F` is `Morphing{2,Float64,Point2F}`. Code using `Morphing{N,T}` still dispatches, but a field or array declared `Morphing{2,Float64}` is now abstractly typed.
@@ -57,9 +75,9 @@ Fixed (results change, see `docs/review-2026-11.md`):
 * `frechet_width_approx`, `frechet_width_exceeds`, `frechet_offsets`, `frechet_palette` and `frechet_c_mono_approx_subcurve` reject NaN or infinite vertices with an `ArgumentError`; they returned NaN, `false` or a meaningless leash.
 
 Faster (same results):
-* `DTW_d_compute` by dynamic programming: 66x faster on random walks at n = 2000, 1/36 of the memory.
-* `SweepDist_compute`: 1.9x faster on unrelated curves at n = 1000, a quarter of the allocation.
-* `FEVER_compute(_range)`: 4x faster on similar curves at n = 1000 (the event arrays are no longer filled on every call).
+* `DTW_d_compute` by dynamic programming (old running times: see the archive).
+* `SweepDist_compute`: less allocation (old running times: see the archive).
+* `FEVER_compute(_range)`: the event arrays are no longer filled on every call (old running times: see the archive).
 
 Documentation:
 * Every export has a docstring and is in the manual (new pages: Simplification, Sweep distance, Low level); the docs build fails on a missing one; the site has a `stable` link again.
@@ -89,7 +107,7 @@ Fixed (results change, see `docs/review-2026-11.md`):
 
 Other:
 * Widths, bounds and times accept any real number (for example an `Int` width).
-* Faster: `fp_dist_segment_segment` no longer allocates (`SweepDist_lb_compute` 13x faster), concrete queue types, linear width scans in the simplifiers.
+* Faster: `fp_dist_segment_segment` no longer allocates (old running times: see the archive), concrete queue types, linear width scans in the simplifiers.
 * `frechet_c_compute` restructured (named tuning constants, helper functions); same results.
 * Uses BasicCompGeometry for points, curves, `norm`, `geom_length` and `prefix_lengths`.
 * Follows the Julia standards: the lifecycle tools in `tools/`, explicit imports, one standalone module per test file, Aqua in the test suite, formatting with `always_for_in = true`.

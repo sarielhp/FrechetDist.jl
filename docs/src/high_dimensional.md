@@ -8,43 +8,46 @@ curves in three datasets. The scripts are in `example_higher/` of the repository
 
 **In short:**
 
-- **Faster.** On one thread, FrechetDist's exact algorithm takes 6.8 s for the 91
-  traffic pairs (Fred: 110 s), 41 s for the 66 video pairs (Fred: 688 s), and 24
-  minutes for the 15 hydraulic pairs (Fred: 6.3 hours): 16 to 17 times faster than
-  Fred. On all 16 hardware threads of the machine it takes 1.3 s, 4.8 s and 160 s:
-  **85, 143 and 142 times faster than Fred**.
-- **Correct where Fred is not.** Fred returns a distance that is too low for 22 of
-  the 172 pairs, by up to 3%, although it was asked for 10⁻⁹ relative accuracy. No
-  matching of the two curves achieves the distance it returns. FrechetDist's results
-  agree with an independent decision procedure.
+- **Faster.** On one thread, FrechetDist's exact algorithm takes 3.3 s for 45 traffic
+  pairs (Fred: 47.3 s) and 5.5 s for 10 video pairs (Fred: 101.6 s): 14 and 19 times
+  faster than Fred. On all 16 hardware threads of the machine it takes 0.63 s and
+  0.65 s: **75 and 156 times faster than Fred**. On the hydraulic curves in ℝ^6000,
+  `frechet_c_compute` computes all 15 distances of the full curves (2205 vertices) in
+  220 s, where the paper they come from reports hours.
+- **Correct where Fred is not.** Fred returns a distance that is too low for 5 of the
+  55 traffic and video pairs, by up to 1.3%, although it was asked for 10⁻⁹ relative
+  accuracy. No matching of the two curves achieves the distance it returns.
+  FrechetDist's results agree with an independent decision procedure.
 - **Exact.** `frechet_c_compute_exact` has no tolerance: it returns the exact distance
   (a critical value of Alt and Godau, computed in floating point). `frechet_c_compute`
   returns the leash of an actual matching, with a certified lower bound, to a chosen
-  tolerance; at the default 10⁻⁵ it takes 7.0 s and 24.7 s for the traffic and video
-  sets, 9 and 14 times faster than Fred at the same tolerance.
+  tolerance; at the default 10⁻⁵ it takes 3.1 s and 4.0 s for the traffic and video
+  pairs, 9 and 13 times faster than Fred at the same tolerance.
 
 ## The datasets
 
 | Set | Curves | Pairs | Vertices per curve | Dimension | Source |
 |---|---|---|---|---|---|
-| Freeway traffic | 14 days | 91 | 144 | 963 | [UCI PEMS-SF](https://archive.ics.uci.edu/dataset/204/pems+sf) |
-| Video | 12 clips | 66 | 64–150 | 19 200 | [KTH human actions](https://www.csc.kth.se/cvap/actions/) |
-| Hydraulic sensors | 6 sensors | 15 | 2205 | 6000 | [UCI hydraulic test rig](https://archive.ics.uci.edu/dataset/447/condition+monitoring+of+hydraulic+systems) |
+| Freeway traffic | 10 days | 45 | 144 | 963 | [UCI PEMS-SF](https://archive.ics.uci.edu/dataset/204/pems+sf) |
+| Video | 5 clips | 10 | 64–150 | 19 200 | [KTH human actions](https://www.csc.kth.se/cvap/actions/) |
+| Hydraulic sensors | 6 sensors | 15 | 200 (against Fred), 2205 | 6000 | [UCI hydraulic test rig](https://archive.ics.uci.edu/dataset/447/condition+monitoring+of+hydraulic+systems) |
 
 - **Freeway traffic (PEMS-SF, CC BY 4.0).** Occupancy rates of 963 freeway sensors in
   the San Francisco Bay Area, every 10 minutes. Each day (2008–2009) is a curve: 144
-  vertices, one per 10 minutes, each holding the 963 sensor readings. The first 14 days
+  vertices, one per 10 minutes, each holding the 963 sensor readings. The first 10 days
   are used.
 - **Video (KTH; Schuldt, Laptev and Caputo, ICPR 2004).** Grayscale 160×120 video at
   25 frames per second. Each frame is a vertex, its 19 200 pixels scaled to [0, 1]. A
   curve is the first repetition of an action in a video (64 to 150 frames), outdoors,
-  for persons walking and boxing; the first 12 curves are used.
+  for persons walking and boxing; the first 5 curves are used.
 - **Hydraulic sensors (UCI).** Six pressure sensors PS1–PS6 of a hydraulic test rig.
   Each vertex is one machine cycle, its 6000 samples (60 s at 100 Hz) the coordinates.
   These are the curves of Meintrup, Munteanu and Rohde, [*Random Projections and
   Sampling Algorithms for Clustering of High-Dimensional Polygonal
   Curves*](https://arxiv.org/abs/1907.06969) (NeurIPS 2019), who report "roughly
-  three hours" for a sequential implementation of Alt and Godau's algorithm.
+  three hours" for a sequential implementation of Alt and Godau's algorithm. Fred
+  is compared on their first 50, 100 and 200 vertices, where it takes 1.5, 5.9 and
+  25.9 s for the 15 pairs: its time grows quickly with the length.
 
 ## What is compared
 
@@ -88,62 +91,61 @@ Alt–Godau decision procedure, stopping when its bounds are within
 
 ## Results
 
-AMD Ryzen 7 5700G (8 cores, 16 hardware threads), 62 GB, Julia 1.13.3, Python 3.14.8,
-Fred 1.14.5. Times are for all pairs of a set, excluding compilation (about 3 s, once
-for all dimensions). "Wrong" counts the pairs more than 10⁻⁸ relative away from the
-exact distance.
+AMD Ryzen 7 5700G (8 cores, 16 hardware threads), 62 GB, Julia 1.13.3, Python 3.14.10,
+Fred 1.14.5. Times are for all pairs of a set, excluding compilation. "Wrong" counts the
+pairs more than 10⁻⁸ relative away from the exact distance. `ruby
+examples/benchmarks/reproduce.rb fred hydraulic` reruns everything (about 15 minutes).
 
 ### High accuracy: 10⁻⁹
 
 | Set | Fred | `frechet_c_compute` | exact, 1 thread | exact, 16 threads | Speed-up over Fred (exact, 1 / 16 threads) |
 |---|---:|---:|---:|---:|---:|
-| Traffic, ℝ^963, 91 pairs | 110.2 s | 26.9 s | 6.8 s | 1.3 s | 16× / 85× |
-| Video, ℝ^19200, 66 pairs | 688.0 s | 54.1 s | 41.4 s | 4.8 s | 17× / 143× |
-| Hydraulic, ℝ^6000, 15 pairs | 22 706 s (6.3 h) | 228.6 s | 1416 s | 159.9 s | 16× / 142× |
+| Traffic, ℝ^963, 45 pairs | 47.3 s | 8.2 s | 3.3 s | 0.63 s | 14× / 75× |
+| Video, ℝ^19200, 10 pairs | 101.6 s | 6.5 s | 5.5 s | 0.65 s | 19× / 156× |
+| Hydraulic, ℝ^6000, 200 vertices, 15 pairs | 25.9 s | 1.5 s | 8.7 s | 0.97 s | 3× / 27× |
+| Hydraulic, ℝ^6000, 2205 vertices, 15 pairs | – | 220.1 s | – | – | – |
 
 | Set | Fred: wrong | Fred: worst | `frechet_c_compute`: worst |
 |---|---:|---:|---:|
-| Traffic | 7 of 91 | −3.0% | +9.9·10⁻¹⁰ |
-| Video | 13 of 66 | −1.5% | +9.9·10⁻¹⁰ |
-| Hydraulic | 2 of 15 | −0.21% | −9.5·10⁻¹⁴ |
+| Traffic | 4 of 45 | −1.3% | +2.5·10⁻¹⁰ |
+| Video | 1 of 10 | −1.3% | +8.8·10⁻¹⁰ |
+| Hydraulic, 200 vertices | 0 of 15 | +8.6·10⁻¹⁰ | 1.5·10⁻¹⁴ |
+
+On the truncated hydraulic curves `frechet_c_compute` beats the exact algorithm (1.5 s
+against 8.7 s): for a few hundred vertices in ℝ^6000, the tables (O(nmd)) cost more
+than the bisection saves.
 
 ### Practical accuracy: 10⁻⁵
 
 The package's default tolerance for `frechet_c_compute`, and Fred at 10⁻³ percent.
-(Fred was not run at this tolerance on the hydraulic curves: about 3 hours.)
 
-| Set | Fred | `frechet_c_compute` | exact, 1 thread | exact, 16 threads | Speed-up over Fred (`frechet_c_compute` / exact, 16 threads) |
-|---|---:|---:|---:|---:|---:|
-| Traffic, ℝ^963, 91 pairs | 60.4 s | 7.0 s | 6.8 s | 1.3 s | 8.6× / 46× |
-| Video, ℝ^19200, 66 pairs | 350.1 s | 24.7 s | 41.4 s | 4.8 s | 14× / 73× |
-| Hydraulic, ℝ^6000, 15 pairs | – | 227.5 s | 1416 s | 159.9 s | – |
+| Set | Fred | `frechet_c_compute` | exact, 16 threads | Speed-up over Fred (`frechet_c_compute` / exact, 16 threads) |
+|---|---:|---:|---:|---:|
+| Traffic, ℝ^963, 45 pairs | 28.4 s | 3.1 s | 0.63 s | 9.0× / 45× |
+| Video, ℝ^19200, 10 pairs | 53.1 s | 4.0 s | 0.65 s | 13× / 82× |
 
 - **`frechet_c_compute` keeps its tolerance:** every result is within 10⁻⁵ of the
-  exact distance (worst +8.7·10⁻⁶), and never below it.
-- **Fred does not:** the same 7 traffic and 13 video pairs as at 10⁻⁹ are too low by
-  more than 10⁻⁵, by up to 3%.
-- **The hydraulic curves** take `frechet_c_compute` the same time at both
-  tolerances (227.5 s and 228.6 s), and at both its results agree with the exact
-  distances to 10⁻¹³.
+  exact distance (worst +8.7·10⁻⁶), and never below it by more than rounding
+  (2·10⁻¹⁴).
+- **Fred does not:** the same 4 traffic pairs and 1 video pair as at 10⁻⁹ are too low,
+  by up to 1.3%.
 
 ### Notes
 
 - **Fred's errors are all too low.** The distance Fred returns for these pairs is not
-  the leash of any matching: the decision procedure rejects it. For the hydraulic
-  pair PS1–PS2, Fred returns 6083.53; the distance is 6096.29.
-- **Two independent checks.** On the traffic and video sets the exact distances agree
-  with `example_higher/check_frechet.jl`, a textbook Alt–Godau decision procedure
-  written from scratch (no shared code), to 5·10⁻¹⁴ relative. On the hydraulic set,
-  `frechet_c_compute` and `frechet_c_compute_exact` agree to 10⁻¹³.
-- **Per pair.** On the hydraulic curves the exact algorithm takes 55–114 s per pair on
-  one thread and 5.5–14.6 s on 16 threads, where Fred takes 18–37 minutes. With
-  2205 vertices per curve, tabulating the vertex–segment distances (O(nmd)) is most
-  of the work; it is the part that runs on all threads.
+  the leash of any matching: the decision procedure rejects it. For the traffic pair
+  of days 7 and 9, Fred returns 1.8692; the distance is 1.8946.
+- **Two independent checks.** On the traffic and video sets,
+  `example_higher/check_frechet.jl`, a textbook Alt–Godau decision procedure written
+  from scratch (no shared code), confirms the results of `frechet_c_compute` (within
+  8.8·10⁻¹⁰) and finds the same 5 answers of Fred below the true distance. On the
+  hydraulic curves, `frechet_c_compute` and `frechet_c_compute_exact` agree to
+  1.5·10⁻¹⁴.
 - **The paper's experiment.** Meintrup, Munteanu and Rohde report "roughly three
-  hours" for their sequential Alt–Godau implementation on the hydraulic curves, and
-  about 30 s with random projections and CUDA on Nvidia K40 GPUs. Their hardware and
-  implementations differ, and they do not say whether the times are per distance or
-  for all 15.
+  hours" for their sequential Alt–Godau implementation on the full hydraulic curves,
+  and about 30 s with random projections and CUDA on Nvidia K40 GPUs. Their hardware
+  and implementations differ, and they do not say whether the times are per distance
+  or for all 15. `frechet_c_compute` takes 0.7 to 48 s per pair on one thread.
 
 ## Code
 
@@ -183,7 +185,9 @@ Fred.continuous_frechet(Fred.Curve(A), Fred.Curve(B)).value   # A, B: n × D arr
 
 ## Reproducing the results
 
-From the repository root (the examples have their own environment,
+`ruby examples/benchmarks/reproduce.rb fred hydraulic` downloads the data and Fred, runs
+all of the following, and writes the tables (see [Reproducing the benchmarks](@ref)).
+By hand, from the repository root (the examples have their own environment,
 `example_higher/Project.toml`; see `example_higher/README.md` for installing Fred):
 
 ```sh
@@ -191,19 +195,21 @@ ruby example_higher/prepare_pems.rb                    # traffic: download, conv
 ruby example_higher/prepare_kth.rb                     # video: download, convert (needs ffmpeg)
 ruby example_higher/download_hydraulic.rb              # hydraulic sensors
 
-python example_higher/fred_curves.py pems              # Fred: all pairs of days 1-14
-python example_higher/fred_curves.py kth 1 12
-python example_higher/fred_hydraulic.py 2205           # 6.3 hours
+python example_higher/fred_curves.py pems 1 10         # Fred: all pairs of days 1-10
+python example_higher/fred_curves.py kth 1 5
+python example_higher/fred_hydraulic.py 50,100,200     # the first 50, 100, 200 vertices
 
-julia -t 1 example_higher/curves.jl pems               # frechet_c_compute, tolerance 1e-9
-julia -t 1 example_higher/curves.jl kth 1 12
-julia -t 1 example_higher/hydraulic.jl 2205
+julia -t 1 example_higher/curves.jl pems 1 10          # frechet_c_compute, tolerance 1e-9
+julia -t 1 example_higher/curves.jl kth 1 5
+julia -t 1 example_higher/hydraulic.jl 50,100,200
+julia -t 1 example_higher/hydraulic.jl 2205            # the full curves
 
-julia -t auto example_higher/exact_curves.jl pems      # frechet_c_compute_exact, and the
-julia -t auto example_higher/exact_curves.jl kth 1 12  # errors of the others against it
-julia -t auto example_higher/exact_curves.jl hydraulic
+julia -t auto example_higher/exact_curves.jl pems 1 10    # frechet_c_compute_exact, and
+julia -t auto example_higher/exact_curves.jl kth 1 5      # the errors of the others
+julia -t auto example_higher/exact_curves.jl hydraulic 200
 
-julia example_higher/check_frechet.jl pems 1 14        # independent check (slow)
+julia example_higher/check_frechet.jl pems 1 10        # independent check
+julia example_higher/check_frechet.jl kth 1 5
 ```
 
 The environment variable `FRECHET_TOL` (default `1e-9`) sets the relative tolerance of

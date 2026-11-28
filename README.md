@@ -24,11 +24,20 @@ than the alternatives (below).
 - **Continuous Fréchet distance:** exact (no tolerance), to a chosen tolerance with
   the matching and a certified lower bound, approximate within any factor, and the exact
   decision procedure (is the distance at most r?).
-- **High-dimensional curves, fast and exact.** On real data in ℝ^963 (freeway traffic),
-  ℝ^6000 (hydraulic sensors) and ℝ^19200 (video), the exact distance of all pairs of
-  each set takes 1.3 s, 160 s and 4.8 s: 85 to 143 times faster than
-  [Fred](https://pypi.org/project/Fred-Frechet/), which also returns distances up to 3%
-  too low for 22 of the 172 pairs.
+- **Faster than the C++ codes.** The decision procedure takes 0.3 to 0.55 times the
+  time of the C++ decider of Bringmann, Künnemann and Nusser on their benchmark; the
+  distance by bisection is 8 times faster than their code and 27 times faster than
+  CGAL at the same precision, and the exact distance 10 to 12 times faster than the
+  exact code of Conradi, van der Hoog and Rotenberg, on their benchmark of real curves.
+- **Curves in Hilbert spaces:** the decision procedure, the bisection and the exact
+  distance also take curves known only through the distances between their vertices,
+  such as curves in the feature space of a kernel, with every distance computed once
+  and cached.
+- **High-dimensional curves, fast and exact.** On real data in ℝ^963 (freeway traffic)
+  and ℝ^19200 (video), the exact distance of all pairs of each set takes 0.63 s and
+  0.65 s on 16 threads: 75 and 156 times faster than
+  [Fred](https://pypi.org/project/Fred-Frechet/), which also returns distances up to
+  1.3% too low for 5 of the 55 pairs.
 - **Any dimension:** static points for low dimensions, `Vector` points (compiled once
   for all dimensions) for high ones.
 - **Variants:** the discrete Fréchet distance, retractable versions (which minimize the
@@ -46,6 +55,10 @@ than the alternatives (below).
   examples, and which function to use for what
 - [Implemented algorithms](https://sarielhp.github.io/FrechetDist.jl/dev/algorithms/):
   every function, grouped by problem
+- [Deciding, and the distance by bisection](https://sarielhp.github.io/FrechetDist.jl/dev/decide/)
+  and [The exact distance](https://sarielhp.github.io/FrechetDist.jl/dev/exact/): how they
+  work, with the benchmarks
+- [Curves in Hilbert spaces](https://sarielhp.github.io/FrechetDist.jl/dev/hilbert/)
 - [High-dimensional curves: comparison with Fred](https://sarielhp.github.io/FrechetDist.jl/dev/high_dimensional/)
 - [Examples](https://sarielhp.github.io/FrechetDist.jl/dev/examples/), and
   [visual examples of output](https://sarielhp.org/p/24/frechet_ve/examples/)

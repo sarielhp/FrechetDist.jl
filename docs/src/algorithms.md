@@ -20,6 +20,12 @@ d the dimension.
 | `frechet_refinement(P, Q, m)` | Refines both curves along a morphing: adds the points where its events lie on the edges. |
 | `frechet_dist_upper_bound(P, Q)` | A rough, fast upper bound, used as a starting point by the algorithms above. |
 
+How the first three work, with benchmarks against the C++ codes of Bringmann,
+Künnemann and Nusser, CGAL, and Conradi, van der Hoog and Rotenberg: [Deciding, and the
+distance by bisection](@ref) and [The exact distance](@ref). The same three also take
+curves in a Hilbert space known only through squared distances, such as the feature
+space of a kernel: see [Curves in Hilbert spaces](@ref).
+
 ## VE-retractable Fréchet distance
 
 The VE-Fréchet distance considers only vertex–edge events; its *retractable* version

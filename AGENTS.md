@@ -13,6 +13,9 @@
   A change that alters results belongs in its own commit and must be flagged.
 - Example and benchmark dependencies live in `examples/Project.toml`, never in the
   package's `Project.toml`.
+- Run examples through `ruby examples/run_all.rb [NAME ...]`, or at least under
+  `xvfb-run -a`: the graphics examples open windows. Examples write only to `output/`
+  (`example_higher/` to `example_higher/output/`).
 
 ## Releasing
 

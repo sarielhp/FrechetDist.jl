@@ -15,7 +15,7 @@ From the repository root:
 ruby example_higher/download.rb              # 41 trials of 5 subjects, about 9 MB, into example_higher/data/
 julia example_higher/compare_two.jl          # one walk vs. one run, under five distances
 julia example_higher/compare_two.jl 09_01 16_35 4   # any two trials, every 4th frame
-julia example_higher/distance_matrix.jl      # all 820 pairs (about 45 s), nearest neighbours
+julia example_higher/distance_matrix.jl      # all 820 pairs (about 40 s), nearest neighbours
 julia example_higher/distance_matrix.jl 4 1.05      # every 4th frame, 1.05-approximation
 ```
 
@@ -37,6 +37,10 @@ are ignored by git.
 | `check_frechet.jl` | Independent check of those distances (Alt–Godau decision procedure, written from scratch) |
 | `download_hydraulic.rb`, `hydraulic.jl`, `fred_hydraulic.py` | The hydraulic curves in ℝ^6000 (see [below](#comparison-with-a-published-experiment-curves-in-ℝ⁶⁰⁰⁰)) |
 | `point_types.jl` | Static against vector points, per dimension: speed of the point kernels and compile time (see [below](#static-or-vector-points)) |
+| `prepare_kth_all.rb`, `kth_classify.jl` | The whole KTH action database as curves (2391 clips, frames at 40 × 30 pixels), and action classification by the nearest neighbour under the Fréchet distance (on coordinates, or in the Hilbert space of a kernel), DTW, the discrete Fréchet distance and order-free baselines (see [below](#action-recognition-on-kth-and-hilbert-spaces)) |
+| `hilbert_timing.jl` | The Fréchet distance of all pairs of a prepared set, on coordinates and in a Hilbert space of the same points: times and agreement |
+| `mcnemar.rb` | McNemar's exact test between two classifiers, from the per-query files `kth_classify.jl` writes |
+| `hilbert_accuracy.jl` | Random curves on coordinates and in a Hilbert space of the same points: how far the bisection and the exact distance agree |
 
 ## The curves
 
@@ -51,13 +55,14 @@ data is cleaned at all.
 
 ## What to expect
 
-With exact distances, the nearest other trial has the same activity for 40 of the 41
-trials. Excluding trials of the same subject, the nearest trial matches for 35 of 41.
-The misses are mostly jumps matched with walks: only two subjects contribute jumps, and
-a jump trial is mostly standing and stepping.
+With exact distances (all 820 pairs in 39 s), the nearest other trial has the same
+activity for 40 of the 41 trials. Excluding trials of the same subject, the nearest
+trial matches for 35 of 41. The misses are all jumps matched with walks: only two
+subjects contribute jumps, and a jump trial is mostly standing and stepping.
 
-Keeping every 4th frame with a 1.05-approximation (`distance_matrix.jl 4 1.05`) takes about
-7 s instead of 45 s, and gives nearly the same results (40/41 and 36/41).
+Keeping every 4th frame with a 1.05-approximation (`distance_matrix.jl 4 1.05`) takes
+6.5 s instead of 39 s, and gives nearly the same results (40/41 and 36/41).
+`ruby examples/benchmarks/reproduce.rb mocap` runs both.
 
 ## Comparison with a published experiment: curves in ℝ⁶⁰⁰⁰
 
@@ -99,30 +104,27 @@ python3 -m venv ~/.cache/FrechetDist/fred-venv
 ```
 
 - **Fred's tolerance:** Fred computes the continuous Fréchet distance by binary search, to within `continuous_frechet_error` percent (default 1%). The script sets this to 10⁻⁷ percent and uses one thread.
-- **Easy truncations:** on the truncated curves 42 of the 45 distances needed no search in Fred: its quick lower and upper bounds already met. The full curves needed 15 to 31 decisions per pair.
-- **Compile time:** the script uses `Vector` points (`GPntSeq{AnyDim}`), so the code is compiled once for every dimension, in about 3 s. With static points (`SVector{D}`) it was compiled for each dimension: about 25 s for D = 1000, 100 s for D = 2000, and 11–14 minutes for D = 6000. The times the script reports exclude it.
+- **Easy truncations:** on the curves truncated to 50, 100 and 200 vertices, 14 of the 15 distances at each size needed no search in Fred: its quick lower and upper bounds already met. The other pair took 24 decisions.
+- **Compile time:** the script uses `Vector` points (`GPntSeq{AnyDim}`), so the code is compiled once for every dimension (see [Static or vector points](#static-or-vector-points)). The times the script reports exclude it.
 
 ### Results (all 6000 coordinates, one thread)
 
-| Vertices per curve | This package, `Vector` points | static points | Fred | Largest relative difference |
-|---|---|---|---|---|
-| 50   | 0.50 s   | 3.45 s | 1.68 s     | 6.8·10⁻¹⁰ |
-| 100  | 0.94 s   | 5.55 s | 6.81 s     | 8.2·10⁻¹⁰ |
-| 200  | 1.45 s   | 8.81 s | 27.77 s    | 8.6·10⁻¹⁰ |
-| 2205 | 230.7 s  | –      | 22 706 s (6.3 h) | 2.1·10⁻³ |
+| Vertices per curve | This package | Fred | Largest relative difference |
+|---|---|---|---|
+| 50   | 0.5 s   | 1.5 s  | 6.8·10⁻¹⁰ |
+| 100  | 1.0 s   | 5.9 s  | 8.2·10⁻¹⁰ |
+| 200  | 1.5 s   | 25.9 s | 8.6·10⁻¹⁰ |
+| 2205 | 220.1 s | –      | – |
 
-Times are for all 15 pairs, excluding compilation (about 3 s for `Vector` points). The
-static-point runs used the package's default tolerance, 10⁻⁵.
+Times are for all 15 pairs, excluding compilation (`ruby
+examples/benchmarks/reproduce.rb hydraulic` reruns them, about 5 minutes).
 
-- **The full curves:** this package takes 231 s for all 15 distances, 0.7 to 51 s
-  each; Fred takes 6.3 hours, 18 to 37 minutes each, 98 times longer. The paper's
-  "roughly three hours" for its sequential implementation is in between. Growth
-  estimated from the truncated curves is useless here: 200 vertices suggested 7 s.
-- **Fred is wrong on two pairs.** For PS1–PS2 it returns 6083.53 instead of 6096.29
-  (0.2% low), and for PS3–PS5 621.6529 instead of 621.6874. An independent decision
-  procedure (`check_frechet.jl`'s, run on these curves) rejects Fred's values and
-  accepts ours within 10⁻⁷: no matching achieves Fred's distance. The other 13 pairs
-  agree to 10⁻⁹.
+- **The full curves:** this package takes 220 s for all 15 distances, 0.7 to 48 s
+  each. Fred is not run on them: its time grows from 1.5 s to 25.9 s between 50 and
+  200 vertices. The paper reports "roughly three hours" for its sequential
+  implementation.
+- **Agreement:** at 200 vertices, `frechet_c_compute` and the exact distance
+  (`exact_curves.jl hydraulic 200`) agree to 1.5·10⁻¹⁴, and Fred is within 8.6·10⁻¹⁰.
 
 ## Real data in higher dimensions, compared with Fred
 
@@ -151,22 +153,68 @@ and sharing no code with FrechetDist, with a binary search over it to the last b
 It is slow (O(nmd) per decision, about 60 per pair) but simple enough to trust.
 
 Results (one thread; both at about 10⁻⁹ relative tolerance; times for all pairs,
-excluding compilation):
+excluding compilation; `ruby examples/benchmarks/reproduce.rb fred` reruns them):
 
 | Set | Pairs | Vertices | D | This package | Fred | Speed-up | Ours: worst error | Fred: pairs wrong (worst) |
 |---|---|---|---|---|---|---|---|---|
-| PEMS days 1–14  | 91 | 144     | 963   | 29.1 s | 110.2 s | 3.8× | 9.9·10⁻¹⁰ | 7 (3.0%) |
-| KTH curves 1–12 | 66 | 64–150  | 19200 | 57.1 s | 688.0 s | 12×  | 9.9·10⁻¹⁰ | 13 (1.5%) |
-| Hydraulic       | 15 | 2205    | 6000  | 230.7 s | 22 706 s | 98× | ≤ 10⁻⁷ (2 pairs checked) | 2 (0.2%) |
+| PEMS days 1–10 | 45 | 144     | 963   | 8.2 s | 47.3 s  | 5.8× | 2.5·10⁻¹⁰ | 4 (1.3%) |
+| KTH curves 1–5 | 10 | 64–150  | 19200 | 6.5 s | 101.6 s | 16×  | 8.8·10⁻¹⁰ | 1 (1.3%) |
 
-- **Errors:** "worst error" is against `check_frechet.jl`'s distance. Every wrong
-  answer of Fred's is too low, so it is not the distance of any matching; ours is
-  never below the true distance (it is the leash of a matching it returns).
-- **Tolerance:** at the package's default tolerance (10⁻⁵) the PEMS run takes 7.7 s
-  instead of 29.1 s, and its worst error is 8.3·10⁻⁶.
-- **Nearest neighbours:** in the KTH set each of the 12 curves' nearest curve shows
-  the same action. In PEMS 6 of the 14 days have the same weekday as their nearest
-  day; the 14 days hold each weekday only twice.
+- **Errors:** "worst error" is against the exact distance; `check_frechet.jl` confirms
+  both and Fred's errors. Every wrong answer of Fred's is too low, so it is not the
+  distance of any matching; ours is never below the true distance by more than
+  rounding (it is the leash of a matching it returns).
+- **Tolerance:** at the package's default tolerance (10⁻⁵) the PEMS run takes 3.1 s
+  instead of 8.2 s, and its worst error is 8.3·10⁻⁶.
+- **Nearest neighbours:** in the KTH set 4 of the 5 curves' nearest curve shows the
+  same action. In PEMS 4 of the 10 days have the same weekday as their nearest day; the
+  10 days hold each weekday at most twice.
+
+## Action recognition on KTH, and Hilbert spaces
+
+The whole [KTH human actions](https://www.csc.kth.se/cvap/actions/) database as
+curves, for nearest-neighbour action classification under distances between clips,
+among them the continuous Fréchet distance in the feature space of a Gaussian kernel on
+frames (an infinite-dimensional space, through BasicCompGeometry's `HilbertSpace`).
+The method, the full results and their analysis are in the manual page
+[Curves in Hilbert spaces](https://sarielhp.github.io/FrechetDist.jl/dev/hilbert/).
+
+```sh
+ruby example_higher/prepare_kth_all.rb      # all 2391 clips at 40 x 30 pixels: data/curves/kth_40x30/ (needs ffmpeg)
+julia -t 1 example_higher/kth_classify.jl split=val feature=diff methods=mean,dtw_sum,dfrechet,frechet_h
+julia -t 1 example_higher/kth_classify.jl split=test feature=diff metric=gauss:4 methods=frechet_h
+julia -t 1 example_higher/hilbert_timing.jl kth_40x30 40 exact   # coordinates against the Hilbert space
+julia -t 1 example_higher/hilbert_accuracy.jl
+```
+
+`kth_classify.jl` takes `key=value` options (see its header): `split` (val or test, by
+person, as Schuldt, Laptev and Caputo), `feature` (raw, centered or diff frames),
+`methods`, `metric` (euclid, or gauss:C with s² = C times the median squared frame
+distance), `qstep` (queries at a lower frame rate) and `every` (a subset of the
+queries). It prints the accuracy per method and condition and a confusion matrix, and
+writes the prediction of every query to `output/`.
+
+Test accuracy on every 15th test clip (58 clips of 9 persons against 1528 clips of 16,
+each distance with the feature and kernel chosen on validation; `ruby
+examples/benchmarks/reproduce.rb kth`, about 9 minutes):
+
+| Distance | Accuracy |
+|---|---|
+| mean difference frame (order-free) | 0.759 |
+| Fréchet, Gaussian kernel (C = 4), difference frames | 0.655 |
+| Fréchet, difference frames | 0.638 |
+| DTW (sum), centered frames | 0.569 |
+| discrete Fréchet, difference frames | 0.534 |
+
+On 58 queries none of these differences is significant except the kernel Fréchet
+distance against the discrete one (p = 0.039, McNemar); on validation, the continuous
+Fréchet distance beats the discrete one on difference frames (0.712 against 0.538,
+p = 0.012). The analysis is in the manual page.
+
+Computed in a `HilbertSpace` of the frames, the Fréchet distance makes the same
+predictions as on coordinates in half the time (9.6 s against 18.6 s for 52 validation
+queries), and `hilbert_timing.jl` finds it 3.8 to 14 times faster on pairs of clips in
+ℝ^1200 and ℝ^19200 (bisection and exact distance; one thread).
 
 ## Static or vector points
 
@@ -190,42 +238,38 @@ point-to-segment distance in one pass. Each kernel runs on all pairs of two rand
 walks of 100 vertices, in a fresh process per point type and dimension.
 
 ```sh
-julia example_higher/point_types.jl            # D = 2 ... 2048, about 3 minutes
+julia example_higher/point_types.jl            # D = 2 ... 2048, about 1.5 minutes
 julia example_higher/point_types.jl 64,128,256 # chosen dimensions
 ```
 
-Nanoseconds per call (AMD Ryzen 7 5700G, Julia 1.13.3, one thread):
+Nanoseconds per call (AMD Ryzen 7 5700G, Julia 1.13.3, one thread; `ruby
+examples/benchmarks/reproduce.rb points`):
 
 | D | `dist` static | vector | `dps` static | vector | `comb` static | vector | compile static | vector |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 2 | 2.0 | 2.0 | 3.8 | 9.2 | 2.0 | 18.0 | 0.14 s | 0.20 s |
-| 8 | 2.1 | 2.3 | 8.4 | 15.5 | 2.3 | 22.4 | 0.14 s | 0.20 s |
-| 16 | 2.2 | 3.4 | 16.1 | 23.8 | 3.5 | 27.6 | 0.17 s | 0.20 s |
-| 32 | 3.8 | 5.3 | 38.9 | 36.9 | 6.2 | 33.8 | 0.17 s | 0.19 s |
-| 64 | 8.5 | 9.2 | 80.6 | 63.6 | 11.4 | 49.3 | 0.23 s | 0.20 s |
-| 128 | 41.6 | 16.3 | 193.5 | 114.0 | 72.3 | 96.5 | 0.33 s | 0.20 s |
-| 256 | 67.5 | 29.4 | 421.4 | 213.2 | 135.6 | 303.0 | 0.57 s | 0.20 s |
-| 512 | 133.7 | 62.7 | 942.7 | 429.8 | 298.9 | 590.3 | 1.20 s | 0.20 s |
-| 1024 | 299.2 | 125.2 | 2558.3 | 849.9 | 787.0 | 758.4 | 4.52 s | 0.20 s |
-| 2048 | 712.8 | 236.0 | 7617.5 | 1697.2 | 1841.7 | 1624.6 | 13.49 s | 0.20 s |
+| 2 | 2.0 | 2.0 | 3.6 | 9.6 | 2.0 | 18.3 | 0.12 s | 0.18 s |
+| 8 | 2.0 | 2.3 | 8.1 | 15.1 | 2.2 | 21.6 | 0.13 s | 0.18 s |
+| 16 | 2.1 | 3.5 | 15.6 | 23.6 | 3.4 | 25.2 | 0.17 s | 0.18 s |
+| 32 | 3.7 | 5.4 | 37.6 | 35.9 | 6.0 | 30.6 | 0.18 s | 0.18 s |
+| 64 | 8.2 | 8.9 | 78.4 | 61.9 | 11.1 | 50.0 | 0.23 s | 0.18 s |
+| 128 | 40.7 | 16.4 | 187.2 | 110.1 | 70.8 | 80.1 | 0.33 s | 0.18 s |
+| 256 | 66.2 | 27.8 | 402.1 | 206.4 | 131.2 | 204.3 | 0.54 s | 0.18 s |
+| 512 | 125.6 | 61.9 | 932.0 | 411.4 | 302.1 | 349.7 | 1.17 s | 0.18 s |
+| 1024 | 248.4 | 122.5 | 2425.0 | 822.5 | 749.8 | 621.1 | 4.18 s | 0.19 s |
+| 2048 | 687.9 | 223.2 | 7374.4 | 1635.5 | 1769.3 | 1222.8 | 12.78 s | 0.18 s |
 
-The compile time is for these three kernels alone; all of `frechet_c_compute` takes
-11–14 minutes at D = 6000 with static points, and about 3 s with `Vector` points at any D. Single timings in the nanosecond range vary by up to about
-30% between runs; the trends do not.
+The compile time is for these three kernels alone.
 
-- **Up to D = 16, static points win.** The point-to-segment distance is 1.5 to 2.4
-  times faster, and creating a point 8 to 11 times: an `SVector` costs
-  nothing to create, a `Vector` is an allocation.
+- **Up to D = 16, static points win.** The point-to-segment distance is 1.4 to 2.6
+  times faster, and creating a point 7 to 11 times: an `SVector` costs nothing to
+  create, a `Vector` is an allocation.
 - **From D = 32 to 96 it is close.** The point-to-segment distance is 1.05 to 1.5
-  times faster with vectors, while creating points is still faster with
-  static ones (1.6 to 5.5 times). Which wins depends on the mix of the two.
+  times faster with vectors, while creating points is still faster with static ones
+  (1.6 to 5.1 times). Which wins depends on the mix of the two.
 - **From D = 128 on, vectors win.** Distances are 2 to 3 times faster, and the
   point-to-segment distance 1.7 to 4.5 times. Creating points stays faster with static
-  ones up to D = 512, and is even from D = 1024. Compile time also starts to matter:
-  above D = 500 the static kernels alone need more than a second, and at D = 6000 the
-  whole Fréchet code needs over ten minutes. On the hydraulic curves at D = 6000 (all
-  vertex/edge pairs of 200 vertices), vector points ran 4.8 times faster (0.24 s
-  against 1.15 s) and compiled in 0.4 s instead of 63 s.
+  ones up to D = 512, and with vectors from D = 1024. Compile time also starts to
+  matter: from D = 512 the static kernels alone need more than a second.
 - **The results agree.** Both point types gave identical sums for every kernel and
   dimension, except a last-bit difference for `dps` at D = 4: the squared distances
   use `@fastmath`, which lets the compiler choose the order of the additions.

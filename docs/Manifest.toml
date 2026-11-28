@@ -30,10 +30,10 @@ version = "1.11.0"
 
 [[deps.BasicCompGeometry]]
 deps = ["DataStructures", "DelimitedFiles", "LinearAlgebra", "Printf", "Random", "StaticArrays"]
-git-tree-sha1 = "68928a42604e2d8e0778ebeb6dc9c1202c349734"
+git-tree-sha1 = "248fca32aacba80cef9cd1f39150b46039b54858"
 registries = "General"
 uuid = "0c31748f-8c26-4873-98d7-afbf071564da"
-version = "0.7.0"
+version = "0.7.1"
 
     [deps.BasicCompGeometry.extensions]
     BBTCairoExt = ["Cairo", "Colors"]
@@ -109,7 +109,7 @@ version = "1.11.0"
 deps = ["BasicCompGeometry", "DataStructures", "LinearAlgebra", "Parameters", "Random", "StaticArrays"]
 path = ".."
 uuid = "04d82aa0-596e-49d4-9e15-129fccfbf66a"
-version = "3.1.0"
+version = "3.3.0"
 
 [[deps.Git]]
 deps = ["Git_LFS_jll", "Git_jll", "JLLWrappers", "OpenSSH_jll"]

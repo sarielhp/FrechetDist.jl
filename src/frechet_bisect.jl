@@ -28,13 +28,17 @@ about 1e-14 the result is the distance up to the rounding of the decision proced
 
 `atol = 1e-10, rtol = 0` is the stopping rule of FrechetLight::calcDistance
 (the C++ code of Bringmann et al.).
+
+Takes the curves `frechet_c_decide_exact` takes, including curves of virtual points of a
+`HilbertSpace` (BasicCompGeometry); there the upper end of the first interval is the
+largest distance between the balls around the first vertices that hold the curves.
 """
 function frechet_c_compute_bisect(
     P::GPntSeq{N,T,PT},
     Q::GPntSeq{N,T,PT};
     rtol::Real = 1e-10,
     atol::Real = 0.0,
-)::Float64 where {N,T,PT<:AbstractVector{T}}
+)::Float64 where {N,T,PT<:Union{AbstractVector{T},VPoint}}
     who = "frechet_c_compute_bisect"
     check_curves(P, Q, who; min_vertices = 1)
     rt = check_tolerance(rtol, who)

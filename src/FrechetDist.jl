@@ -7,6 +7,7 @@ using BasicCompGeometry: BasicCompGeometry, AbsPntSeq, AnyDim, GPntSeq, PntSeq, 
 using BasicCompGeometry: Point, Point2F
 using BasicCompGeometry: cardin, dim, geom_length, point, point_max, prefix_lengths
 using BasicCompGeometry: push_distinct!, split_edges
+using BasicCompGeometry: VPoint, dist_sq, is_generator, is_vertex_curve
 using BasicCompGeometry.ReadWrite: ReadWrite, read_plt
 using DataStructures: DataStructures, BinaryHeap, BinaryMinHeap, PriorityQueue, SortedSet
 using DataStructures: SetSemiToken, advance, beforestartsemitoken, deref, pastendsemitoken
@@ -36,6 +37,7 @@ include("frechet_decide_sausage.jl")
 include("frechet_exact.jl")
 include("frechet_exact_narrow.jl")
 include("frechet_bisect.jl")
+include("frechet_hilbert.jl")
 include("frechet_simplify.jl")
 include("SweepDist.jl")
 include("utils.jl")

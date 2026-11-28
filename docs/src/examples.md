@@ -13,43 +13,88 @@ cd FrechetDist
 git clone git@github.com:sarielhp/FrechetDist.jl.git .
 ```
 
-Assuming the Julia is already installed, to install prerequisite packages,
-do:
+The examples have their own environment, `examples/Project.toml`. To install its
+packages (this takes a few minutes), from the root of the repository:
 ```
-julia examples/prereq.jl
+julia --project=examples -e 'using Pkg; Pkg.instantiate()'
 ```
-(This would take a few minutes potentially.)
+Run the examples from the root of the repository, with
+`julia --project=examples examples/<dir>/<script>.jl`. Their results and pictures go
+to `output/`.
+
+`examples/demos/`: small programs on one or two curves (curve files of `x y` lines).
+
+| File | Contents |
+|---|---|
+| `examples/demos/minimal_example.jl` | The Fréchet distance of two small fixed curves, and its morphing drawn (`output/morphing.pdf`) |
+| `examples/demos/compare_two_curves.jl` | Two curve files under the continuous Fréchet distance, the VE-retractable distance and `FEVER_compute`, with their times |
+| `examples/demos/approx.jl` | Approximations of the distance of two curve files (ratios 4, 1.1, 1.01), drawn (`output/approx_*`) |
+| `examples/demos/morphing.jl` | The continuous (exact and 1.1-approximate) and discrete morphings of two curve files, drawn with their leash (`output/morphing.pdf`) |
+| `examples/demos/profile.jl` | The leash along the optimal morphings from the first curve file to the others (`output/profiles.png`) |
+| `examples/demos/animate.jl` | An animation of the optimal morphing of two curves given by formulas (`output/frechet.gif`) |
+| `examples/demos/show_polygon.jl`, `examples/demos/show_polygon_hierarchy.jl` | Draw a curve, and its hierarchy of simplifications |
+| `examples/demos/simplify_hausdorff.jl` | A curve and its Hausdorff simplification, drawn |
+| `examples/demos/search_in_dir.jl` | The closest pairs among the `.plt` curves of a directory |
+
+`examples/webpage/`: `examples/webpage/generate_examples.jl` builds the examples web page
+(below) from the curves of `examples/webpage/fr_examples.jl` and the data in `data/`.
+
+`examples/benchmarks/`: the scripts of [Reproducing the benchmarks](@ref) (the script
+`reproduce.rb`, `frog/`, `cpp_compare/`), and
+
+| File | Contents |
+|---|---|
+| `examples/benchmarks/run_test_queries.rb` | Runs the decider queries of one dataset (below) |
+| `examples/benchmarks/run_queries_test.jl` | The decider those queries run (`frechet_decider_PID`), and the query reader |
+| `examples/benchmarks/direct_test.jl` | Times the algorithms on two curve files: `output/julia_results.csv` and its LaTeX tables |
+| `examples/benchmarks/table_latex.jl` | The LaTeX tables of `direct_test.jl` |
+| `examples/benchmarks/csv2latex.jl` | A CSV file as a LaTeX table |
+
+`examples/datasets/`: data for the examples.
+
+| File | Contents |
+|---|---|
+| `examples/datasets/download_data.jl` | Fetched and converted `data/` (characters, geolife, sigspatial, the queries, birds, pigeons). Disabled for now (its first lines say why): its Geolife converter renumbers the trajectories, while the queries use the numbering of Bringmann, Künnemann and Nusser. The benchmarks do not need it |
+| `examples/datasets/geolife_download/fetch_and_convert_data.sh`, `examples/datasets/geolife_download/geolife_converter.py` | The download script of Bringmann, Künnemann and Nusser, and their Geolife converter, modified to keep the trajectories that leave Beijing (`data/geolife`) |
+| `examples/datasets/pigeons_splice.jl` | The pigeon tracks of a Movebank CSV, split into curves (`data/pigeons`) |
+| `examples/datasets/csv2plt.jl`, `examples/datasets/flight_csv2plt.jl` | CSV files of points, or of flights (latitude, longitude), to `.plt` curves |
+
+`examples/common/`: `examples/common/graphics.jl`, the drawing code the demos and the web
+page share, and `examples/common/tmp_space.jl`, where their temporary files go.
+
+`examples/Project.toml` is the environment of all of them.
+
+`ruby examples/run_all.rb` runs every example and script, of `examples/` and
+`example_higher/`, on small inputs and on a virtual display (`xvfb-run`), so no window
+opens on the desktop. It reports the scripts that fail or that write anything outside
+`output/` and `example_higher/output/`, and removes the files the runs add there.
+`--long` adds the slow runs (every characters query, the comparison with the C++
+code), `--display` runs them on the current display instead, `--list` lists them, and
+`--help` describes the options. Several cases need the data of `reproduce.rb setup`.
 
 ## Getting the data
 
-Do:
-
-```julia examples/download_data.jl```
-
-This creates `data/` subdirectory with a lot of data from various
-sources (this directory is almost 1GB).  (This would take a few
-minutes potentially.) This also creates a `raw/` subdirectory, which
-you absolutely should delete:
-
-```rm -r -f raw/```
-
-Since it is (3.6GB), and contains all the downloaded data before conversion.
+`ruby examples/benchmarks/reproduce.rb setup` downloads and converts the data of the
+benchmarks (see [Reproducing the benchmarks](@ref)); `ruby examples/benchmarks/reproduce.rb
+setup decider` only the curves and queries of Bringmann, Künnemann and Nusser, into
+`raw/frechet/`. The web page also reads `data/characters` and `data/birds`, which
+`download_data.jl` made.
 
 ## Testing the data
 
 We use test data available from earlier
 [project](https://gitlab.mpi-klsb.mpg.de/anusser/frechet_distance),
 which in turn was inspired (or is from) sigspatial competition. In any
-case, you have three scripts to run the tests, the larger one takes
-several hours:
+case, `examples/benchmarks/run_test_queries.rb` runs the queries of one dataset
+(characters, geolife or sigspatial; geolife takes several hours), on their curves and
+query files in `raw/frechet/`:
 ```
-examples/scripts/run_test_queries_characters
-examples/scripts/run_test_queries_geolife
-examples/scripts/run_test_queries_sigspatial
+ruby examples/benchmarks/run_test_queries.rb characters
+ruby examples/benchmarks/run_test_queries.rb geolife
+ruby examples/benchmarks/run_test_queries.rb sigspatial
 ```
-If you change the string `sfile` in these scripts to `file`, the
-scripts would perform the tests in parallel using all available
-threads, and would be ***much*** faster.
+The queries run on one thread; add `--threads` to run them on all threads, which is
+***much*** faster. The list of query files and the results go to `output/queries/`.
 
 ## Generating the examples in the webpage
 
@@ -58,7 +103,7 @@ this page (see
 [here](https://sarielhp.org/p/24/frechet_ve/examples/)), you can run
 the command:
 ```
-julia examples/generate_examples.jl
+julia --project=examples examples/webpage/generate_examples.jl
 ```
 
 ## For a minimal example...

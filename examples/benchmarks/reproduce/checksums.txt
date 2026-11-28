@@ -1,0 +1,19 @@
+# SHA-256 of the inputs of the published runs, checked by examples/benchmarks/reproduce.rb
+# setup. A directory's digest is the SHA-256 of its sorted "sha256  relative path" lines
+# (regular files; dataset.txt, *.pairs and dot files left out; see Common.digest).
+d0b207d20e89742e7cdd3f417b4e716e7570ead94722a32427c768887f67eba0  raw/frechet/test_data/benchmark/characters/data
+ceae5702ade3e4d0723e7f05598e5a541da7783a6f91b9720a2f12a05dc84da9  raw/frechet/test_data/benchmark/sigspatial
+de6cc9025cb8e34191b4aeaee9c846dd586494cfc5403a4ef91594e86537a966  raw/frechet/test_data/benchmark/Geolife Trajectories 1.3/data
+9a1ede32b0fac36d3d9bec62ead82a6994c75d47e51f15b858646599a0bf4d8d  data/geolife
+0849be96a3a73a9c0b4b1b950a08df595dc6aad15073c6705908112739f73fb7  data/pigeons
+a3d71a58d0d6d6c75afc4e56b429e18b0f956f3794b4a1f9554746d0347ecd7b  raw/frog/bench_data
+d485b524b764e3ef526f72a64ece3fc011b650850283d8719027da91893082ae  example_higher/data/curves/pems
+034e6c68ecba0752f04cf54ba646bbdb9746cc5a1c6353b2fddf3854fbc7c1ac  example_higher/data/curves/kth
+a776e41db123695f532ca5366b0e22fa4655ac8d229dd05382bfe8b48fc8fd53  example_higher/data/curves/kth_40x30
+168e2e663bb511043a15a9c978b93a6e0280b27b113133d0a26f738170af39c0  example_higher/data/hydraulic/PS1.txt
+2c283dac9a874828ac98badd172a136d52b1de580afb05311c47dc02e5e420c5  example_higher/data/hydraulic/PS2.txt
+e671e83d99f37bcfe001fed22cb429002a9da8cad026f8abe4c1b7b284c8637f  example_higher/data/hydraulic/PS3.txt
+fb58417e4a2c4f11d5614b31813b6942eb97f50690688d045090e3e4db2b252f  example_higher/data/hydraulic/PS4.txt
+42b08cddc1fda06ae0b1c665e208680deb7ad1fff9b9cd9b9879a5820fdf4eca  example_higher/data/hydraulic/PS5.txt
+9588d363210ab250cf179d930b6b8831643b55bfd8460e54374df18f37456573  example_higher/data/hydraulic/PS6.txt
+ce1929dcaf6b639521db7a1cacbc4b02df4055bb4415463bc677d8ba7b6bcded  example_higher/data/*.{amc,asf}

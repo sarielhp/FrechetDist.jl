@@ -9,12 +9,19 @@ plane, 3D) and in high dimensions (thousands of coordinates). Approximating the
 distance is very fast, and `frechet_c_compute` gets it to any chosen tolerance with a
 matching that realizes it. The exact distance, `frechet_c_compute_exact`, takes
 quadratic time and memory in the number of vertices; on high-dimensional curves it is
-still 85 to 143 times faster than Fred (see [High-dimensional curves: comparison with
+75 to 156 times faster than Fred on all threads (see [High-dimensional curves: comparison with
 Fred](@ref)).
 
 - [Installation](installation.md) and [Quick start](quickstart.md)
 - [Implemented algorithms](algorithms.md): every function, grouped by problem
-- [Examples](examples.md) and the [changelog](changelog.md)
+- [Deciding, and the distance by bisection](decide.md) and [The exact
+  distance](exact.md): how they work, with benchmarks against the C++ codes
+- [Curves in Hilbert spaces](hilbert.md): the Fréchet distance between curves known
+  only through distances between their vertices, such as curves in the feature space of
+  a kernel, with action recognition experiments on the KTH videos
+- [Examples](examples.md), [Reproducing the benchmarks](reproduce.md) (one script that
+  downloads the other programs and the data and reruns every comparison), [The
+  repository](repository.md) (every file, described), and the [changelog](changelog.md)
 
 ## Point types and high dimensions
 
