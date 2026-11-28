@@ -38,6 +38,9 @@ Run it on an otherwise idle machine: the timings are only meaningful then.
 `ruby examples/benchmarks/reproduce.rb [options] [stage] [benchmark ...]`
 
 - `check`: lists the missing tools of the benchmarks given (default: all).
+  Besides the benchmarks, `webpage` names the data of the web page examples (the storks
+  in `data/birds/` and BKN's characters copied to `data/characters/`); it is set up with
+  the benchmarks when none is given.
 - `setup`: downloads, builds, converts and checks; a part whose result is in place is
   skipped, and nothing that exists is deleted or overwritten.
 - `run`: runs the benchmarks. Each benchmark is a list of steps; a step writes
@@ -98,6 +101,7 @@ Everything goes to `raw/`, `data/` and `example_higher/data/`, which git ignores
 | The exact code of Conradi, van der Hoog and Rotenberg (frog) | [Zenodo 10.5281/zenodo.19074030](https://doi.org/10.5281/zenodo.19074030) | SHA-256 | `raw/frog/exactFrechetUnleashed/` |
 | Their test suite (Athens, Berlin, Chicago, Drifter, UniD) | [github.com/dacin21/discrete-subtrajectory-clustering-test-suite](https://github.com/dacin21/discrete-subtrajectory-clustering-test-suite) | commit `27c497b` | `raw/frog/discrete-subtrajectory-clustering-test-suite/` |
 | The pigeon tracks of Pollonara et al. (2017) | Movebank CSV (copy on frechet.xyz) | SHA-256 | `raw/pigeons/`, `data/pigeons/` |
+| The white stork tracks of Rotics et al. (2018), for the web page examples | Movebank CSV (copy on frechet.xyz) | SHA-256 | `raw/downloads/`, `data/birds/` |
 | Fred | PyPI, `Fred-Frechet==1.14.5` | version | `raw/fred-venv/` |
 | PEMS-SF, KTH actions, hydraulic test rig, CMU motion capture | UCI, KTH, CMU (the scripts of `example_higher/`) | checksums of the curves | `example_higher/data/` |
 
@@ -120,9 +124,12 @@ warning: they depend on ffmpeg's decoder.
   `examples/datasets/geolife_download/geolife_converter.py`, which keeps the
   trajectories that leave Beijing under other names and so numbers the rest differently;
   its first 300 files (by name) are the Geolife set of that benchmark.
-- **Pigeons.** `examples/datasets/pigeons_splice.jl` splits the Movebank CSV into curves
-  as `examples/datasets/download_data.jl` did in 2025, when the frog benchmark took its
-  pigeon curves from this repository.
+- **Pigeons.** `examples/datasets/movebank_splice.jl` splits the Movebank CSV into curves
+  as the old downloader (`download_data.jl`, now archived) did in 2025, when the frog
+  benchmark took its pigeon curves from this repository.
+- **Storks.** The Movebank page of the stork data now serves HTML instead of the CSV, so
+  the setup downloads the copy on frechet.xyz; its curves are identical to those the old
+  downloader made.
 - **The frog benchmark's curves.** `examples/benchmarks/frog/prep.rb` writes every curve
   of the benchmark as whitespace-separated `x y` lines: their pigeon files separate by
   commas, which their C++ reader and BKN's misread. The 200 pairs per set (110 for OV)
@@ -204,8 +211,8 @@ warning: they depend on ffmpeg's decoder.
   and planar random walks, and the narrow listing of critical values equals the full
   one on short intervals. Exits with status 1 on a difference.
 
-`examples/datasets/pigeons_splice.jl`
-: The pigeon curves of `data/pigeons/` from the Movebank CSV.
+`examples/datasets/movebank_splice.jl`
+: The curves of `data/pigeons/` and `data/birds/` from their Movebank CSVs.
 
 The scripts of `example_higher/` that the benchmarks run are described in
 [High-dimensional curves: comparison with Fred](@ref) and [Curves in Hilbert

@@ -17,6 +17,7 @@ Added:
 
 Changed:
 * Requires BasicCompGeometry 0.7.1 (`HilbertSpace`, `VPoint`).
+* `examples/datasets/download_data.jl`, the old downloader (disabled: its Geolife converter renumbered the trajectories), and the BKN download script it ran are removed from the repository. `ruby examples/benchmarks/reproduce.rb setup webpage` makes the data it made for the web page examples (`data/birds`, the white storks, and `data/characters`); `pigeons_splice.jl` is now `movebank_splice.jl` and splits both Movebank CSVs.
 * Curves of points with coordinates: the same results, bit for bit, and the same speed (the 1510 pairs of the frog benchmark, bisection and exact; 80 pairs of video curves in ℝ^1200 and ℝ^19200).
 
 v3.3.0 Release Notes

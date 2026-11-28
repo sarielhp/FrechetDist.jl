@@ -54,9 +54,8 @@ to `output/`.
 
 | File | Contents |
 |---|---|
-| `examples/datasets/download_data.jl` | Fetched and converted `data/` (characters, geolife, sigspatial, the queries, birds, pigeons). Disabled for now (its first lines say why): its Geolife converter renumbers the trajectories, while the queries use the numbering of Bringmann, Künnemann and Nusser. The benchmarks do not need it |
-| `examples/datasets/geolife_download/fetch_and_convert_data.sh`, `examples/datasets/geolife_download/geolife_converter.py` | The download script of Bringmann, Künnemann and Nusser, and their Geolife converter, modified to keep the trajectories that leave Beijing (`data/geolife`) |
-| `examples/datasets/pigeons_splice.jl` | The pigeon tracks of a Movebank CSV, split into curves (`data/pigeons`) |
+| `examples/datasets/geolife_download/geolife_converter.py` | The Geolife converter of Bringmann, Künnemann and Nusser, modified to keep the trajectories that leave Beijing (`data/geolife`) |
+| `examples/datasets/movebank_splice.jl` | The GPS tracks of a Movebank CSV, split into curves: the pigeons (`data/pigeons`) and the white storks (`data/birds`) |
 | `examples/datasets/csv2plt.jl`, `examples/datasets/flight_csv2plt.jl` | CSV files of points, or of flights (latitude, longitude), to `.plt` curves |
 
 `examples/common/`: `examples/common/graphics.jl`, the drawing code the demos and the web
@@ -78,7 +77,8 @@ code), `--display` runs them on the current display instead, `--list` lists them
 benchmarks (see [Reproducing the benchmarks](@ref)); `ruby examples/benchmarks/reproduce.rb
 setup decider` only the curves and queries of Bringmann, Künnemann and Nusser, into
 `raw/frechet/`. The web page also reads `data/characters` and `data/birds`, which
-`download_data.jl` made.
+`ruby examples/benchmarks/reproduce.rb setup webpage` makes (the setup of all the
+benchmarks does too).
 
 ## Testing the data
 

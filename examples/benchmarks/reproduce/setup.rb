@@ -25,7 +25,11 @@ module Setup
            'e9f2ba04b999ac1c55e4023da1176e1bff6e71dd65f463c625b01bbb5ddb736c'],
     pigeons: ['pigeons_pollonara_2017_csv.zip',
               'https://frechet.xyz/download/right_hemisphere_advantage_in_route_fidelity_in_homing_pigeons__data_from_pollonara_et_al__2017__csv.zip',
-              '1cb747115159d89c32cc97595ff823a7ba15387f2ffade066b9d71575c38e61c']
+              '1cb747115159d89c32cc97595ff823a7ba15387f2ffade066b9d71575c38e61c'],
+    # The Movebank download page now serves HTML; this is the CSV it served (Rotics et al. 2018).
+    storks: ['storks_rotics_2018_gps.csv',
+             'https://frechet.xyz/download/eastern_flyway_spring_migration_of_adult_white_storks__data_from_rotics_et_al__2018__gps.csv',
+             '07df7d22d558f87a7a12bf49d1cf23d13c91596ff028d77c488c79aca667baec']
   }.freeze
   # Git repositories: URL, commit, directory.
   REPOS = {
@@ -61,8 +65,12 @@ module Setup
     cgal: [%w[g++]], frog: [%w[curl unzip g++ gmp]], suite: [%w[git]],
     geolife: [%w[curl unzip python3]], pigeons: [%w[curl unzip julia]], bench_data: [%w[]],
     fred: [%w[python3 venv g++ cmake]], higher_env: [%w[julia QuickEnv]], pems: [%w[]], kth: [%w[unzip ffmpeg]],
-    kth_all: [%w[unzip ffmpeg]], hydraulic: [%w[unzip]], mocap: [%w[]]
+    kth_all: [%w[unzip ffmpeg]], hydraulic: [%w[unzip]], mocap: [%w[]], storks: [%w[curl julia]],
+    characters: [%w[]]
   }.freeze
+
+  # Data that no benchmark uses, set up by name (`setup webpage`) or with all of them.
+  EXTRAS = { 'webpage' => %i[julia_envs bkn bkn_data characters storks] }.freeze
 
   module_function
 
@@ -201,16 +209,27 @@ module Setup
 
   # data/pigeons: the Movebank CSV of Pollonara et al. split into curves.
   def setup_pigeons
-    target = File.join(ROOT, 'data/pigeons')
-    unless Dir.exist?(target)
+    movebank('data/pigeons') do
       work = File.join(RAW, 'pigeons')
-      csv = Dir.glob(File.join(work, '*.csv')).first
-      unless csv
-        sh('unzip', '-q', '-o', fetch(:pigeons), '-x', '__MACOSX/*', '-d', work)
-        csv = Dir.glob(File.join(work, '*.csv')).first
-      end
-      sh('julia', '--project=examples', File.join(BENCH, '../datasets/pigeons_splice.jl'), csv, target)
+      sh('unzip', '-q', '-o', fetch(:pigeons), '-x', '__MACOSX/*', '-d', work) if Dir.glob(File.join(work, '*.csv')).empty?
+      Dir.glob(File.join(work, '*.csv')).first
     end
+  end
+
+  # data/birds: the white storks of Rotics et al. (the web page examples), split the same way.
+  def setup_storks = movebank('data/birds') { fetch(:storks) }
+
+  # data/characters: the characters of BKN, converted by their script (setup_bkn_data).
+  def setup_characters
+    target = File.join(ROOT, 'data/characters')
+    FileUtils.cp_r(File.join(BKN_DATA, 'characters/data'), target) unless Dir.exist?(target)
+    verify(target)
+  end
+
+  # The curves of a Movebank CSV (given by the block) in dir, unless dir exists.
+  def movebank(dir)
+    target = File.join(ROOT, dir)
+    sh('julia', '--project=examples', File.join(BENCH, '../datasets/movebank_splice.jl'), yield, target) unless Dir.exist?(target)
     verify(target)
   end
 

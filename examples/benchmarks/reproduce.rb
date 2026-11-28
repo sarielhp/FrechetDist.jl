@@ -26,6 +26,10 @@ HELP = <<~TEXT
 
   Benchmarks (default: all of them, about an hour; minutes measured on an 8-core desktop):
   %<list>s
+  Data only (setup; included when no benchmark is given):
+    webpage      the curves of the web page examples: the white storks (data/birds) and
+                 the characters of BKN (data/characters)
+
   Options:
     --quick     tiny subsets of every benchmark (a few minutes): checks that
                 everything runs; results go to output/reproduce_quick/
@@ -65,14 +69,16 @@ OptionParser.new do |o|
 end.parse!
 
 stage = STAGES.include?(ARGV.first) ? ARGV.shift : 'all'
-benches = (ARGV.empty? ? Benchmarks::BENCHMARKS.map(&:name) : ARGV).map { |n| Benchmarks.find(n) }
+names = ARGV.empty? ? Benchmarks::BENCHMARKS.map(&:name) + Setup::EXTRAS.keys : ARGV
+extras, names = names.partition { |n| Setup::EXTRAS.key?(n) }
+benches = names.map { |n| Benchmarks.find(n) }
 out = File.join(Common::ROOT, 'output', opts[:quick] ? 'reproduce_quick' : 'reproduce')
 if opts[:list]
   list_steps(benches, opts[:quick], out)
   exit
 end
 
-parts = benches.flat_map(&:parts).uniq
+parts = (benches.flat_map(&:parts) + extras.flat_map { |n| Setup::EXTRAS[n] }).uniq
 case stage
 when 'check' then Setup.check_tools(parts)
 when 'setup' then Setup.run(parts)

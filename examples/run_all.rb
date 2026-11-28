@@ -13,7 +13,7 @@
 #
 # NAME selects the cases whose names contain it. --long adds the slow cases (every
 # characters query, the comparison with the C++ code). A case whose inputs are missing
-# is skipped: data/ comes from examples/datasets/download_data.jl, example_higher/data/
+# is skipped: data/ comes from examples/benchmarks/reproduce.rb setup, example_higher/data/
 # from the download scripts there, raw/frechet from examples/benchmarks/cpp_compare.
 # The scripts that download data are not run.
 
@@ -115,8 +115,7 @@ end
 def all_cases = example_cases + higher_cases + long_cases
 
 NOT_RUN = {
-  'examples/datasets/download_data.jl' => 'downloads gigabytes (and is disabled: see the script)',
-  'examples/benchmarks/reproduce.rb (and frog/, datasets/pigeons_splice.jl, which it runs)' =>
+  'examples/benchmarks/reproduce.rb (and frog/, datasets/movebank_splice.jl, which it runs)' =>
     'downloads gigabytes and runs for hours; reproduce.rb --quick checks it (docs/src/reproduce.md)',
   'example_higher/download.rb, download_hydraulic.rb, prepare_*.rb' => 'download data',
   'example_higher/fred_curves.py, fred_hydraulic.py' => 'need the Fred Python package'

@@ -1,16 +1,19 @@
 #!/usr/bin/env julia
-# The pigeon curves of data/pigeons, from the Movebank CSV of Pollonara et al. (2017),
-# "Right hemisphere advantage in route fidelity in homing pigeons": the rows of a tag
+# The curves of a Movebank CSV of GPS tracks: the pigeons of data/pigeons, from Pollonara
+# et al. (2017), "Right hemisphere advantage in route fidelity in homing pigeons", and the
+# white storks of data/birds, from Rotics et al. (2018), "Eastern flyway spring migration
+# of adult white storks" (the web page examples). The rows of a tag
 # (column tag-local-identifier) are split into curves at gaps of more than half a day,
 # and curve k of tag T is written to <dir_out>/T_k.plt, one "x,y" line per row (columns
 # 4 and 5: longitude, latitude).
 #
-# This is the splicing of examples/datasets/download_data.jl as it ran at commit cc54f31
-# (2025), which made the pigeon curves of the frog benchmark, with one difference: the
+# This is the splicing of the old downloader, download_data.jl (archived; in git until
+# commit bda088f), as it ran at commit cc54f31 (2025), which made the pigeon curves of
+# the frog benchmark and the stork curves, with one difference: the
 # time column is read as strings, as CSV.jl read it then (newer CSV.jl versions parse it
 # as dates, which changes nothing but breaks the parsing below).
 #
-# Usage: julia --project=examples examples/datasets/pigeons_splice.jl <csv> <dir_out>
+# Usage: julia --project=examples examples/datasets/movebank_splice.jl <csv> <dir_out>
 # (examples/benchmarks/reproduce.rb setup runs it).
 using CSV, DataFrames, Dates
 
