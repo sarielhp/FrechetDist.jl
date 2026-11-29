@@ -217,6 +217,50 @@ ruby examples/benchmarks/paper/summarize_ablation.rb output/paper/ablation_full/
 5; the others run on a quarter of the files to stay within 10 minutes. Summarize each
 CSV file separately: each run has its own `all`.)
 
+## Results: against the C++ decider, query by query (2026-11-28)
+
+`examples/benchmarks/paper/per_query.rb` profiles both deciders on the same 120,000
+queries (`bkn_profile.cpp`: their code unchanged, the steps of `lessThanWithFilters`
+made one by one; `per_query.jl`); `compare_profiles.rb` joins them. Times per query are
+the minimum of 3 (sums include the per-query clock, so they exceed the batch times).
+
+| Dataset | C++ (ms) | FrechetDist (ms) | both settle by filters | both search | only C++ searches | only FrechetDist searches |
+|---|--:|--:|--:|--:|--:|--:|
+| sigspatial | 312.5 | 169.5 | 86.4 / 79.6 | 173.0 / 71.7 | 48.8 / 5.6 | 4.2 / 12.6 |
+| characters | 445.9 | 172.1 | 91.9 / 60.2 | 306.5 / 100.0 | 43.4 / 4.2 | 4.1 / 7.6 |
+| geolife | 1636.0 | 865.2 | 125.3 / 111.7 | 1317.0 / 653.7 | 179.6 / 26.1 | 14.0 / 73.7 |
+
+(C++ / FrechetDist ms in each part.) 70–86% of the gap came from queries both send to
+the free-space search, which FrechetDist did 2–3× faster per query (medians 0.34–0.54)
+with about as many boxes (58/56, 55/49, 317/370 per query). So: the same work, cheaper
+per box.
+
+**Why: a compiler flag.** Callgrind on their binary: about half of the decider's
+instructions are libm `pow`. Their code squares with `std::pow(x, 2)` (in the free
+interval, `intersection_interval`, and in the filters), and under their default flags
+(`-fmath-errno`) GCC must keep the call (96 call sites in the binary). Built the same
+way plus `-fno-math-errno` (no `pow` call left, identical answers on all 120,000
+queries), on the sample, one thread, minimum of 3:
+
+| | sigspatial | characters | geolife |
+|---|--:|--:|--:|
+| C++, their flags | 0.267 s | 0.409 s | 1.615 s |
+| C++, plus `-fno-math-errno` | **0.051 s** | **0.069 s** | **0.315 s** |
+| FrechetDist (trees built on demand) | 0.117 s | 0.128 s | 0.842 s |
+
+The C++ decider is 5× faster with the flag, and then **1.9–2.7× faster than
+FrechetDist**. Claim 1 ("faster than the C++ decider") does not hold, and the
+published comparisons that use their code are affected too: `bkn_dist` (the bisection
+of the distance benchmark) has 98 `pow` call sites; `frog_driver` 2; `cgal_dist` none.
+
+Consequences for the paper:
+- The decider is not faster than BKN; the ablation above stands (it is about our own
+  parts), but the story must become "an exact decider in Julia within 2–3× of the best
+  C++", or we must close the gap.
+- Every C++ comparison must be rerun with result-neutral flags, with both numbers
+  reported (experiment 1c), before any claim is made, including those in the README and
+  docs.
+
 ## Status
 
 | # | Experiment | Status |
@@ -224,5 +268,6 @@ CSV file separately: each run has its own `all`.)
 | 1 | Ablation | done for the decider on the BKN sample (above) |
 | 2 | Counters | done (above); plot of work against n·m to do |
 | 3 | Hardness | done: by l and by answer (yes/no); plots to do |
-| 1b | Why faster than BKN: the shared parts compared directly | next |
+| 1b | Against BKN, query by query | done: the gap was a compiler flag (above) |
+| 1c | Rerun every C++ comparison with result-neutral flags | next (decider done) |
 | 4–12 | | not started |
