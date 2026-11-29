@@ -214,6 +214,7 @@ function column_cells!(left, bottom, sw::FreeSweep, i::Int, rows::UnitRange{Int}
         if free_is_empty(l) && free_is_empty(bottom)
             continue  # nothing enters this cell, so nothing leaves it
         end
+        xp_add!(:cells)
         left[j], bottom = cell_exits(sw, i, j, l, bottom)
     end
     return bottom
@@ -256,25 +257,52 @@ end
 function box_step!(left, bot, bs::BoxSweep, u::Int, v::Int)
     cols, rows = node_range(bs.tp, u), node_range(bs.tq, v)
     (isempty(cols) || isempty(rows)) && return nothing
-    entered =
-        any(i -> !free_is_empty(bot[i]), cols) || any(j -> !free_is_empty(left[j]), rows)
-    entered || return nothing  # its exits are as empty as its entries
-    if pieces_within(bs.tp, bs.tq, u, v, bs.sweep.r_sq)
+    xp_add!(:boxes)
+    box_entered(left, bot, cols, rows) || return nothing  # its exits are as empty as its entries
+    if box_full(bs, u, v)
         full_box!(left, bot, rows, cols)
     elseif length(cols) + length(rows) <= BOUNDARY_RULE_MAX &&
            boundary_exits!(left, bot, bs, cols, rows)
-        nothing  # the exits are written
+        xp_add!(:boxes_boundary)  # the exits are written
     elseif (length(cols) <= bs.leaf || is_bottom(bs.tp, u)) &&
            (length(rows) <= bs.leaf || is_bottom(bs.tq, v))
-        if vertices_within(bs.sweep, first(cols):(last(cols)+1), first(rows):(last(rows)+1))
-            full_box!(left, bot, rows, cols)
-            return nothing
-        end
-        for i in cols
-            bot[i] = column_cells!(left, bot[i], bs.sweep, i, rows)
-        end
+        leaf_box!(left, bot, bs, cols, rows)
     else
+        xp_add!(:boxes_split)
         split_box!(left, bot, bs, u, v)
+    end
+    return nothing
+end
+
+# Whether something enters the box through left[rows] or bot[cols]. (With the switch
+# :skip_unentered off, in the experiments, every box is treated as entered.)
+function box_entered(left, bot, cols::UnitRange{Int}, rows::UnitRange{Int})::Bool
+    entered =
+        any(i -> !free_is_empty(bot[i]), cols) || any(j -> !free_is_empty(left[j]), rows)
+    entered && return true
+    xp_add!(:boxes_unentered)
+    return !xp_use(:skip_unentered)
+end
+
+# Whether the pieces of box (u, v) are all within the radius of each other.
+function box_full(bs::BoxSweep, u::Int, v::Int)::Bool
+    (xp_use(:full_box) && pieces_within(bs.tp, bs.tq, u, v, bs.sweep.r_sq)) || return false
+    xp_add!(:boxes_full)
+    return true
+end
+
+# A leaf box: settled whole when its vertices are all within the radius of each other,
+# otherwise swept cell by cell.
+function leaf_box!(left, bot, bs::BoxSweep, cols::UnitRange{Int}, rows::UnitRange{Int})
+    if xp_use(:leaf_full) &&
+       vertices_within(bs.sweep, first(cols):(last(cols)+1), first(rows):(last(rows)+1))
+        xp_add!(:boxes_leaf_full)
+        full_box!(left, bot, rows, cols)
+        return nothing
+    end
+    xp_add!(:boxes_leaf_swept)
+    for i in cols
+        bot[i] = column_cells!(left, bot[i], bs.sweep, i, rows)
     end
     return nothing
 end
@@ -301,6 +329,7 @@ function boundary_exits!(
     cols::UnitRange{Int},
     rows::UnitRange{Int},
 )
+    xp_use(:boundary_rule) || return false
     s, r_sq = bs.sweep.s, bs.sweep.r_sq
     r = sqrt(r_sq)
     j_top, i_right = last(rows) + 1, last(cols) + 1
@@ -311,16 +340,26 @@ function boundary_exits!(
     t == EXIT_UNKNOWN && return false
     if t == EXIT_LINE
         x = run_t[3][1]
-        all(j -> in_interval(x, free_q_on_p(s, j + 1, run_t[1], r_sq)), rows) ||
-            return false
+        all(
+            j -> (
+                xp_add!(:boundary_intervals);
+                in_interval(x, free_q_on_p(s, j + 1, run_t[1], r_sq))
+            ),
+            rows,
+        ) || return false
     end
     run_r = free_run((s.p[i_right], s.q, tree_lens(bs.tq)), rows, r, right)
     u = edge_exit(run_r, rows, bot[last(cols)], left)
     u == EXIT_UNKNOWN && return false
     if u == EXIT_LINE
         y = run_r[3][1]
-        all(i -> in_interval(y, free_p_on_q(s, i + 1, run_r[1], r_sq)), cols) ||
-            return false
+        all(
+            i -> (
+                xp_add!(:boundary_intervals);
+                in_interval(y, free_p_on_q(s, i + 1, run_r[1], r_sq))
+            ),
+            cols,
+        ) || return false
     end
     write_run!(bot, cols, run_t)
     write_run!(left, rows, run_r)
@@ -348,11 +387,12 @@ function free_run(src, ks::UnitRange{Int}, r::Float64, iv::F) where {F}
     k, kend = first(ks), last(ks)
     while k <= kend
         inside = st[1] != 0 && st[2] == 0
-        kk = skip_known(src, k, kend, r, inside)
+        kk = xp_use(:arc_skip) ? skip_known(src, k, kend, r, inside) : k
         if kk > k
             inside && (st = (st[1], 0, st[3], (0.0, 1.0)))
             k = kk
         else
+            xp_add!(:boundary_intervals)
             st = run_step(st, k, iv(k))
             st[1] < 0 && return st
             k += 1
@@ -470,6 +510,7 @@ end
 # vertex pairs within r, as in greedy_vertex_walk. Such a walk gives d_F(P, Q) <= r;
 # false says nothing. lp and lq are the prefix lengths of the curves.
 function greedy_ball_walk(p, q, lp, lq, r::Float64)::Bool
+    xp_use(:ball_walk) || return false
     n, m = length(p), length(q)
     r_sq = r * r
     # The margins cover the rounding of the arc lengths.
@@ -555,6 +596,7 @@ end
 # Whether some vertex of p, among a few spread along it (at offsets growing by a factor
 # 1.5 from either end), has no point of q within the radius; then d_F(P, Q) > r.
 function far_vertex(p, q, tq::PieceTree, r_sq::Float64)::Bool
+    xp_use(:far_vertex) || return false
     n = length(p)
     step = 1
     while step < n

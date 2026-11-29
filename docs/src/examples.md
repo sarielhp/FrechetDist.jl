@@ -55,6 +55,8 @@ to `output/`.
 | `examples/benchmarks/direct_test.jl` | Times the algorithms on two curve files: `output/julia_results.csv` and its LaTeX tables |
 | `examples/benchmarks/table_latex.jl` | The LaTeX tables of `direct_test.jl` |
 | `examples/benchmarks/csv2latex.jl` | A CSV file as a LaTeX table |
+| `examples/benchmarks/paper/ablation.jl` | Ablation of `frechet_c_decide_exact` on the decider sample of `cpp_compare/`: the time with parts of the decider turned off, which test settles each query, and the work of the free-space search. Its switches and counters are in `src/frechet_decide_experiment.jl`, compiled out of the library |
+| `examples/benchmarks/paper/summarize_ablation.rb` | The tables of `ablation.jl` (Markdown) |
 
 `examples/datasets/`: data for the examples.
 

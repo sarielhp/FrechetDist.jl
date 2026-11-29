@@ -282,6 +282,7 @@ const SAUSAGE_WALK_DIM = 6
 # nearly straight, in any dimension (two close segments, refined into many vertices, are
 # settled by the first step). True gives d_F(P, Q) <= r; false says nothing.
 function greedy_sausage_walk(p, q, r::Float64, tp = nothing, tq = nothing)::Bool
+    xp_use(:sausage_walk) || return false
     P, Q = walk_pieces(p, tp), walk_pieces(q, tq)
     n, m = length(p), length(q)
     r_sq = r * r

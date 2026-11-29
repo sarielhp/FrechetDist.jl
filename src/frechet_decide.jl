@@ -149,6 +149,7 @@ function decide_column!(left, bottom, sw::FreeSweep, i::Int, band::UnitRange{Int
             left[j] = FREE_EMPTY  # nothing enters this cell, so nothing leaves it
         else
             # In bounds: j <= m - 1 and i <= n - 1, so q[j + 1] and p[i + 1] exist.
+            xp_add!(:cells)
             left[j], bottom = @inbounds cell_exits(sw, i, j, l, bottom)
             free_is_empty(left[j]) || ((lo, hi) = (lo == 0 ? j : lo, j))
         end
@@ -245,13 +246,15 @@ function frechet_c_decide_exact(
     kind = checked_tree(P.pnts, tree === nothing ? default_tree(P.pnts) : tree)
     # The ends must be matched (the sweep's own test, in O(1)).
     r_sq = Float64(r)^2
-    (fp_dist_sq(P[1], Q[1]) <= r_sq && fp_dist_sq(P[end], Q[end]) <= r_sq) || return false
+    (fp_dist_sq(P[1], Q[1]) <= r_sq && fp_dist_sq(P[end], Q[end]) <= r_sq) ||
+        return xp_by(:by_endpoints, false)
     # d_F(P, Q) is at most the endpoint distance plus the widths of the curves (O(n + m)).
     # The margin covers the rounding of that bound, so a "yes" here is never wrong.
-    if (length(P) >= 2) &&
+    if xp_use(:upper_bound) &&
+       (length(P) >= 2) &&
        (length(Q) >= 2) &&
        frechet_dist_upper_bound(P, Q) * (1 + 1e-12) <= r
-        return true
+        return xp_by(:by_upper_bound, true)
     end
     return decide_simplified(P, Q, Float64(r), kind)
 end
@@ -337,13 +340,16 @@ function frechet_c_decide_exact(
     P, Q = A.P, B.P
     r_sq = Float64(r)^2
     e1, e2 = fp_dist_sq(P[1], Q[1]), fp_dist_sq(P[end], Q[end])
-    (e1 <= r_sq && e2 <= r_sq) || return false
+    (e1 <= r_sq && e2 <= r_sq) || return xp_by(:by_endpoints, false)
     # Every point of one curve within r of every point of the other: any matching works.
-    box_far_sq(A, B) * (1 + 1e-9) <= r_sq && return true
-    if (length(P) >= 2) &&
+    xp_use(:box_far) &&
+        box_far_sq(A, B) * (1 + 1e-9) <= r_sq &&
+        return xp_by(:by_box_far, true)
+    if xp_use(:upper_bound) &&
+       (length(P) >= 2) &&
        (length(Q) >= 2) &&
        (A.width + B.width + sqrt(max(e1, e2))) * (1 + 1e-12) <= r
-        return true
+        return xp_by(:by_upper_bound, true)
     end
     return decide_simplified(P, Q, Float64(r), (A.tree, B.tree))
 end
@@ -366,28 +372,36 @@ function decide_simplified(P, Q, r::Float64, trees = LazyBoxTree)::Bool
         # The greedy walks prove most "yes" answers; then a vertex with no point of the
         # other curve within r proves many "no" answers; then, in higher dimensions, the
         # walk by sausages, whose steps cost scans of the pieces, proves more "yes" answers.
-        greedy_vertex_walk(p, q, r^2) && return true
-        greedy_ball_walk(p, q, tree_lens(tp), tree_lens(tq), r) && return true
-        (far_vertex(p, q, tq, r^2) || far_vertex(q, p, tp, r^2)) && return false
+        greedy_vertex_walk(p, q, r^2) && return xp_by(:by_vertex_walk, true)
+        greedy_ball_walk(p, q, tree_lens(tp), tree_lens(tq), r) &&
+            return xp_by(:by_ball_walk, true)
+        (far_vertex(p, q, tq, r^2) || far_vertex(q, p, tp, r^2)) &&
+            return xp_by(:by_far_vertex, false)
         box_dim(p) >= SAUSAGE_WALK_DIM &&
             greedy_sausage_walk(p, q, r, tp, tq) &&
-            return true
+            return xp_by(:by_sausage_walk, true)
         trees = (tp, tq)
         walked = true
     end
-    w = r / 8.0
+    w = first_simplification(r)
     while w > 0.0
         ps = simplify_vertices(p, w * w, length(p) ÷ 8)
         ps === nothing && break
         qs = simplify_vertices(q, w * w, length(q) ÷ 8)
         qs === nothing && break
         e = 2.0 * w * (1.0 + 1.0e-9)
-        decide_free_space(ps, qs, (r + e)^2, kind) || return false
-        (r > e) && decide_free_space(ps, qs, (r - e)^2, kind) && return true
+        xp_add!(:simplify_rounds)
+        decide_free_space(ps, qs, (r + e)^2, kind) || return xp_by(:by_simplify, false)
+        (r > e) &&
+            decide_free_space(ps, qs, (r - e)^2, kind) &&
+            return xp_by(:by_simplify, true)
         w /= 8.0
     end
-    return decide_free_space(p, q, r^2, trees, walked)
+    return xp_by(:by_free_space, decide_free_space(p, q, r^2, trees, walked))
 end
+
+# The error of the first simplification of decide_simplified for the radius r (0: none).
+first_simplification(r::Float64) = xp_use(:simplify) ? r / 8.0 : 0.0
 
 # The vertices p[1], the ones whose squared distance to the last kept vertex exceeds w_sq,
 # and p[end]; `nothing` as soon as more than `limit` (at least 2) would be kept.
@@ -417,9 +431,10 @@ function decide_free_space(
     walked::Bool = false,
 )::Bool
     !walked && greedy_vertex_walk(p, q, r_sq) && return true
+    xp_add!(:searches)
     s = PointSpace(p, q)
     n, m = space_size(s)
-    if n - 1 > DECIDE_BLOCK && m - 1 > DECIDE_BLOCK
+    if xp_use(:box_search) && n - 1 > DECIDE_BLOCK && m - 1 > DECIDE_BLOCK
         (within(s, 1, 1, r_sq) && within(s, n, m, r_sq)) || return false
         tp, tq = tree_pair(p, q, trees)
         !walked &&
@@ -461,6 +476,7 @@ end
 # along a step the matched points move linearly, so their distance is convex and at
 # most that of the two pairs at its ends. O(n + m) distances; false says nothing.
 function greedy_vertex_walk(p, q, r_sq::Float64)::Bool
+    xp_use(:vertex_walk) || return false
     n, m = length(p), length(q)
     i = j = 1
     fp_dist_sq(p[1], q[1]) <= r_sq || return false
