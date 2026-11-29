@@ -123,7 +123,7 @@ end
 end
 
 @testset "the greedy walks and the far-vertex test are never wrong" begin
-    # (the ball and sausage walks; the far-vertex test with box and sausage trees)
+    # (the ball and sausage walks; the far-vertex test from the start and the middle)
     FD = FrechetDist
     rng = MersenneTwister(1319)
     wrong = 0
@@ -137,8 +137,12 @@ end
         for f in (1e-6, -1e-6, 0.01, -0.01, 0.3, -0.3)
             r = d * (1 + f)
             wrong += FD.greedy_ball_walk(p, q, tp.lens, tq.lens, r) && f < 0
-            far = FD.far_vertex(p, q, tq, r^2) || FD.far_vertex(q, p, tp, r^2)
-            far |= FD.far_vertex(p, q, sq, r^2) || FD.far_vertex(q, p, sp, r^2)
+            wrong += FD.proportional_walk(p, q, tp.lens, tq.lens, r) && f < 0
+            far = false
+            for (i, j) in ((1, 1), (length(p) ÷ 2, length(q) ÷ 2))
+                far |=
+                    FD.far_from(p, q, tq.lens, i, r^2) || FD.far_from(q, p, tp.lens, j, r^2)
+            end
             wrong += FD.greedy_sausage_walk(p, q, r) && f < 0
             wrong += FD.greedy_sausage_walk(p, q, r, sp, sq) && f < 0
             wrong += far && f > 0

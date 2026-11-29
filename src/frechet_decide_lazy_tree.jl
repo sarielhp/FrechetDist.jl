@@ -72,6 +72,7 @@ tree_lens(t::LazyBoxTree) = lazy_lens!(t.lens, t.p)
 function lazy_lens!(lens::Vector{Float64}, p)
     isempty(lens) || return lens
     resize!(lens, length(p))
+    xp_add!(:prefix_distances, length(p) - 1)
     lens[1] = 0.0
     for c in 1:(length(p)-1)
         lens[c+1] = lens[c] + fp_dist(p[c], p[c+1])

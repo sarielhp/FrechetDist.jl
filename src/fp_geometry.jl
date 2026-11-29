@@ -31,6 +31,7 @@
 end
 
 @inline function fp_dist_sq(p::Point{D,T}, q::Point{D,T})::T where {D,T}
+    xp_add!(:distances)
     sum = zero(T)
     # In bounds: a Point{D,T} has exactly D coordinates.
     @inbounds for i in 1:D
@@ -40,6 +41,7 @@ end
 end
 
 @inline function fp_dist(p::Point{D,T}, q::Point{D,T}) where {D,T}
+    xp_add!(:distances)
     sum = 0.0
     # In bounds: a Point{D,T} has exactly D coordinates.
     @inbounds for i in 1:D

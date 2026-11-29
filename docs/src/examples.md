@@ -62,6 +62,7 @@ to `output/`.
 | `examples/benchmarks/paper/bkn_profile.cpp` | The C++ decider of Bringmann, Künnemann and Nusser query by query: which test settles each query, its time and its boxes (their code unchanged) |
 | `examples/benchmarks/paper/per_query.jl` | The same for `frechet_c_decide_exact` |
 | `examples/benchmarks/paper/compare_profiles.rb` | Compares the two profiles query by query |
+| `examples/benchmarks/paper/count_ops.rb` | Counts the operations of both deciders on the same queries (free intervals, distances, boxes): the C++ code under callgrind, `frechet_c_decide_exact` with its counters |
 
 `examples/datasets/`: data for the examples.
 

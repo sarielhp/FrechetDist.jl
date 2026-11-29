@@ -161,10 +161,14 @@ end
 
 "Throws unless `x` (a width, bound, or radius) is finite and non-negative."
 function check_nonnegative(x::Real, who::AbstractString, what::AbstractString)
-    (isfinite(x) && x >= 0) ||
-        throw(ArgumentError("$who: $what must be finite and non-negative (got $x)"))
+    (isfinite(x) && x >= 0) || throw_not_nonnegative(x, who, what)
     return nothing
 end
+
+# The error of check_nonnegative, apart: the checks then cost their callers no set up of
+# the message.
+@noinline throw_not_nonnegative(x, who, what) =
+    throw(ArgumentError("$who: $what must be finite and non-negative (got $x)"))
 
 """
     check_quadratic_size( n, m, bytes_per_cell, who )

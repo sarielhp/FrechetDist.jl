@@ -3,13 +3,10 @@
 # sum of the segment ab and the ball of radius rho around the origin, rho the largest
 # distance from a vertex of the piece to ab (the sum is convex, so it contains the
 # segments between the vertices too). Unlike a bounding box, a sausage does not grow
-# with the dimension, and its tests need only distances between points:
-#
-# - the distance from a point to a segment, from the squared distances from the point to
-#   its ends (the inner product by polarization);
-# - two pieces are within r of each other (a free box) when the farthest end points of
-#   their segments are within r - rho1 - rho2 (the distance between points of two
-#   segments is convex, so it is largest at end points).
+# with the dimension, and its test needs only distances between points: two pieces are
+# within r of each other (a free box) when the farthest end points of their segments are
+# within r - rho1 - rho2 (the distance between points of two segments is convex, so it
+# is largest at end points).
 #
 # A node also stores phi >= rho, an upper bound on the Fréchet distance between its
 # piece and its segment, for greedy_sausage_walk (corner to corner, where rho says
@@ -20,10 +17,8 @@
 # node is read: by a scan of its piece at a bottom node, from its children above
 # (fill_radii!; reading the root computes the whole tree, in O(n d) time). The radii are
 # computed from coordinate differences and enlarged by radius_margin, which covers their
-# rounding; the distances computed by polarization (node_gap_sq) are corrected by
-# SAUSAGE_MARGIN times the largest squared distance involved; and the tests have the
-# relative margin 1e-9 of the box tests: they decide a box only when the cell by cell
-# computation would agree. Reading a node writes into the tree, so a tree must not be
+# rounding; and the tests have the relative margin 1e-9 of the box tests: they decide a
+# box only when the cell by cell computation would agree. Reading a node writes into the tree, so a tree must not be
 # used by several threads at once.
 struct SausageTree{V} <: PieceTree
     p::V
@@ -52,15 +47,6 @@ tree_lens(t::SausageTree) = lazy_lens!(t.lens, t.p)
     isnan(@inbounds t.rad[1, v]) && fill_radii!(t, v)
     return nothing
 end
-
-# The squared distance from a point to a segment, from the squared distances A and B
-# from the point to its ends and the squared length L of the segment.
-function seg_dist_sq(A::Float64, B::Float64, L::Float64)::Float64
-    L > 0.0 || return A
-    s = clamp((A + L - B) / (2.0 * L), 0.0, 1.0)
-    return max(0.0, A - s * (A + L - B) + s * s * L)
-end
-
 
 # The segment ab of a piece, for the distances from the vertices of the piece to it.
 struct SegFrame{P}
@@ -191,16 +177,6 @@ function pieces_within(
         max(fp_dist_sq(a1, a2), fp_dist_sq(a1, b2), fp_dist_sq(b1, a2), fp_dist_sq(b1, b2))
     far = sqrt(ends_sq) + tp.rad[1, u] + tq.rad[1, v]
     return far * far * (1.0 + 1.0e-9) <= r_sq
-end
-
-# A lower bound on the squared distance from x to the piece of node v.
-function node_gap_sq(t::SausageTree, v::Int, x)::Float64
-    node_box!(t, v)
-    t.rad[1, v] < 0.0 && return Inf
-    a, b = node_ends(t, v)
-    A, B, L = fp_dist_sq(x, a), fp_dist_sq(x, b), fp_dist_sq(a, b)
-    g = sqrt(max(0.0, seg_dist_sq(A, B, L) - SAUSAGE_MARGIN * max(A, B, L))) - t.rad[1, v]
-    return g > 0.0 ? g * g : 0.0
 end
 
 # An upper bound on the Fréchet distance between the piece p[i:k] and the segment from

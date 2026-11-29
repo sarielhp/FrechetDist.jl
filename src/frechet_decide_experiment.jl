@@ -14,15 +14,16 @@ const XP_SWITCHES = (
     :upper_bound,     # endpoint distance plus the widths of the curves
     :vertex_walk,     # greedy monotone walk through vertex pairs
     :ball_walk,       # greedy walk by adaptive steps over balls
-    :far_vertex,      # a vertex with no point of the other curve within r
+    :single_steps,    # steps of the ball walk on one curve
+    :far_vertex,      # a vertex with no point of the other curve within r (far_from)
     :sausage_walk,    # greedy walk over sausages (dimension 6 and up)
     :simplify,        # decisions on simplifications
     :box_search,      # the recursive box search (off: the banded sweep)
     :skip_unentered,  # skip a box that nothing enters
-    :full_box,        # settle a box whose pieces are all within r (tree test)
+    :full_box,        # settle a box whose pieces are all within r (sausage trees)
     :boundary_rule,   # box exits from single free runs on its sides
     :arc_skip,        # skip runs of segments by arc length in the boundary rule
-    :leaf_full,       # settle a leaf box whose vertices are all within r
+    :one_side_split,  # a box that must give one exit side is cut across it
 )
 
 # The counters: which test settled a decision (`by_*`, one per call of
@@ -45,9 +46,14 @@ const XP_COUNTERS = (
     :boxes_unentered,      # skipped: nothing enters
     :boxes_full,           # settled: pieces all within r
     :boxes_boundary,       # settled by the boundary rule
-    :boxes_leaf_full,      # leaves settled: vertices all within r
     :boxes_leaf_swept,     # leaves swept cell by cell
     :boxes_split,          # split into parts
+    :exits_runs,           # exits undecided: the free part of the side is not one run
+    :exits_entry,          # exits undecided: the run starts away from the entries
+    :exits_line,           # exits undecided: the segment across the box is not free
+    :free_intervals,       # free intervals computed (free_interval, on coordinates)
+    :distances,            # distances between points (fp_dist, fp_dist_sq, static points)
+    :prefix_distances,     # of those, for prefix lengths (the C++ code computes them when reading)
 )
 
 const XP_SWITCH = ones(Bool, length(XP_SWITCHES))

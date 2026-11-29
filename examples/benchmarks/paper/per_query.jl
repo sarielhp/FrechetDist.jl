@@ -12,7 +12,8 @@
 # freshly prepared curves (default DecideCurve: trees built on demand, inside the timed
 # decisions), keeping the minimum per query. Then the switches are compiled in, and one
 # more pass records, per query, the test that settled it and the boxes and cells of its
-# free-space search. Writes <out_dir>/<dataset>_fd.csv: "file,k,settler,answer,ns,boxes,cells".
+# free-space search. Writes <out_dir>/<dataset>_fd.csv: "file,k,settler,answer,ns,boxes,cells,
+# free_intervals,distances" (distances without those of prefix lengths).
 using FrechetDist, BasicCompGeometry, Printf
 
 include("bkn_sample.jl")
@@ -55,7 +56,13 @@ function profile_queries(ds, qf)
         frechet_c_decide_exact(C[i], C[j], r)
         c = FrechetDist.xp_counts()
         by = findfirst(b -> c[b] > 0, BY)
-        (BY[by], c[:boxes], c[:cells] + c[:boundary_intervals])
+        (
+            BY[by],
+            c[:boxes],
+            c[:cells] + c[:boundary_intervals],
+            c[:free_intervals],
+            c[:distances] - c[:prefix_distances],
+        )
     end
 end
 
@@ -76,20 +83,22 @@ function main(args)
     for ds in sets
         profiles = Base.invokelatest(() -> [profile_queries(ds, qf) for qf in ds.files])
         open(joinpath(out_dir, "$(ds.name)_fd.csv"), "w") do io
-            println(io, "file,k,settler,answer,ns,boxes,cells")
+            println(io, "file,k,settler,answer,ns,boxes,cells,free_intervals,distances")
             for (qf, (best, answer), prof) in zip(ds.files, times[ds.name], profiles)
                 for k in eachindex(best)
-                    by, boxes, cells = prof[k]
+                    by, boxes, cells, fis, dists = prof[k]
                     @printf(
                         io,
-                        "%s,%d,%s,%d,%.0f,%d,%d\n",
+                        "%s,%d,%s,%d,%.0f,%d,%d,%d,%d\n",
                         qf.name,
                         k,
                         String(by)[4:end],
                         answer[k],
                         best[k],
                         boxes,
-                        cells
+                        cells,
+                        fis,
+                        dists
                     )
                 end
             end

@@ -28,6 +28,7 @@ digits when the interval is nearly empty.
     b::AbstractVector{T},
     r_sq::T,
 )::Tuple{Float64,Float64} where {T}
+    xp_add!(:free_intervals)
     n = vec_length(c, a, b)
     dd = de = ee = ff = zero(T)
     # In bounds: c, a and b have n coordinates, indexed from 1 (vec_length).
@@ -264,10 +265,10 @@ end
 
 A curve prepared for many calls of `frechet_c_decide_exact`: it is checked once, and
 its width (`frechet_width_approx`) and bounding box are stored, so that the O(1) filters
-of the decision do not touch its vertices. Its prefix lengths and the bounding boxes of a
-hierarchy of its pieces (for the free-space search) are computed when a decision first
-needs them, and kept: most decisions need little or none of the hierarchy. Preparing
-takes O(n d) time, and the curve O(n d) memory.
+of the decision do not touch its vertices, and so are its prefix lengths. The bounding
+boxes of a hierarchy of its pieces (for the free-space search) are computed when a
+decision first needs them, and kept: most decisions need little or none of the
+hierarchy. Preparing takes O(n d) time, and the curve O(n d) memory.
 
 `Tree` is the description of the pieces (see `frechet_c_decide_exact`): by default
 `LazyBoxTree` below dimension `SAUSAGE_TREE_DIM` and `SausageTree` from it on. Both are
@@ -310,7 +311,9 @@ function DecideCurve(
         hi[c] = max(hi[c], x[c])
     end
     w = !width ? Inf : length(P) >= 2 ? Float64(frechet_width_approx(P)) : 0.0
-    return DecideCurve(P, w, lo, hi, TR(P.pnts))
+    tree = TR(P.pnts)
+    tree_lens(tree)  # the prefix lengths, read by every decision that gets past the bounds
+    return DecideCurve(P, w, lo, hi, tree)
 end
 
 # Whether frechet_c_decide_exact may compare the prepared curves: the same dimension.
@@ -332,15 +335,27 @@ function frechet_c_decide_exact(
     r::Real,
 )::Bool where {C}
     check_nonnegative(r, "frechet_c_decide_exact", "the distance r")
-    decide_curves_match(A, B) || throw(
-        ArgumentError(
-            "frechet_c_decide_exact: the two curves must have the same dimension (or space)",
-        ),
-    )
+    decide_curves_match(A, B) || throw_curves_mismatch()
     P, Q = A.P, B.P
     r_sq = Float64(r)^2
     e1, e2 = fp_dist_sq(P[1], Q[1]), fp_dist_sq(P[end], Q[end])
     (e1 <= r_sq && e2 <= r_sq) || return xp_by(:by_endpoints, false)
+    return decide_close_ends(A, B, Float64(r), max(e1, e2))
+end
+
+@noinline throw_curves_mismatch() = throw(
+    ArgumentError(
+        "frechet_c_decide_exact: the two curves must have the same dimension (or space)",
+    ),
+)
+
+# frechet_c_decide_exact once the ends of the curves are within r of each other (e: the
+# larger of their squared distances). A function of its own, called only then: the
+# decisions settled at the endpoints (a third of the decider benchmark of Bringmann,
+# Künnemann and Nusser) then do not set up the frame of all the rest.
+@noinline function decide_close_ends(A::DecideCurve, B::DecideCurve, r::Float64, e::Float64)
+    P, Q = A.P, B.P
+    r_sq = r * r
     # Every point of one curve within r of every point of the other: any matching works.
     xp_use(:box_far) &&
         box_far_sq(A, B) * (1 + 1e-9) <= r_sq &&
@@ -348,10 +363,10 @@ function frechet_c_decide_exact(
     if xp_use(:upper_bound) &&
        (length(P) >= 2) &&
        (length(Q) >= 2) &&
-       (A.width + B.width + sqrt(max(e1, e2))) * (1 + 1e-12) <= r
+       (A.width + B.width + sqrt(e)) * (1 + 1e-12) <= r
         return xp_by(:by_upper_bound, true)
     end
-    return decide_simplified(P, Q, Float64(r), (A.tree, B.tree))
+    return decide_simplified(P, Q, r, (A.tree, B.tree))
 end
 
 # The decision through simplifications, coarse first. simplify_vertices(p, w^2) keeps a
@@ -369,14 +384,19 @@ function decide_simplified(P, Q, r::Float64, trees = LazyBoxTree)::Bool
     walked = false
     if length(p) > 2 && length(q) > 2
         tp, tq = tree_pair(p, q, trees)
-        # The greedy walks prove most "yes" answers; then a vertex with no point of the
-        # other curve within r proves many "no" answers; then, in higher dimensions, the
-        # walk by sausages, whose steps cost scans of the pieces, proves more "yes" answers.
-        greedy_vertex_walk(p, q, r^2) && return xp_by(:by_vertex_walk, true)
-        greedy_ball_walk(p, q, tree_lens(tp), tree_lens(tq), r) &&
-            return xp_by(:by_ball_walk, true)
-        (far_vertex(p, q, tq, r^2) || far_vertex(q, p, tp, r^2)) &&
+        # In the order of the filters of Bringmann, Künnemann and Nusser: the greedy walks
+        # by balls (greedy_ball_walk) prove most "yes" answers, and a vertex with no point
+        # of the other curve within r, after where the walk on one curve at a time stops
+        # (far_from), many "no" answers; then, in higher dimensions, the walk by sausages,
+        # whose steps cost scans of the pieces, proves more "yes" answers. (Probing more
+        # vertices for "no" answers, spread along the curves, cost more than the searches
+        # it saved on the decider benchmark of Bringmann, Künnemann and Nusser.)
+        lp, lq = tree_lens(tp), tree_lens(tq)
+        done, i, j = one_curve_walk(p, q, lp, lq, r)
+        done && return xp_by(:by_ball_walk, true)
+        (far_from(p, q, lq, i, r^2) || far_from(q, p, lp, j, r^2)) &&
             return xp_by(:by_far_vertex, false)
+        proportional_walk(p, q, lp, lq, r) && return xp_by(:by_ball_walk, true)
         box_dim(p) >= SAUSAGE_WALK_DIM &&
             greedy_sausage_walk(p, q, r, tp, tq) &&
             return xp_by(:by_sausage_walk, true)
@@ -401,7 +421,12 @@ function decide_simplified(P, Q, r::Float64, trees = LazyBoxTree)::Bool
 end
 
 # The error of the first simplification of decide_simplified for the radius r (0: none).
-first_simplification(r::Float64) = xp_use(:simplify) ? r / 8.0 : 0.0
+# Off: with the free-space search by boxes, the rounds cost more than they settle (on the
+# decider benchmark of Bringmann, Künnemann and Nusser, 0.3% of the queries, for a fifth
+# of the time); SIMPLIFY_DECISIONS turns them back on.
+first_simplification(r::Float64) = (SIMPLIFY_DECISIONS && xp_use(:simplify)) ? r / 8.0 : 0.0
+
+const SIMPLIFY_DECISIONS = false
 
 # The vertices p[1], the ones whose squared distance to the last kept vertex exceeds w_sq,
 # and p[end]; `nothing` as soon as more than `limit` (at least 2) would be kept.
@@ -440,7 +465,7 @@ function decide_free_space(
         !walked &&
             greedy_ball_walk(p, q, tree_lens(tp), tree_lens(tq), sqrt(r_sq)) &&
             return true
-        return decide_free_space_blocks(p, q, r_sq, DECIDE_BLOCK, (tp, tq))
+        return decide_free_space_blocks(p, q, r_sq, SWEEP_CELLS, (tp, tq))
     end
     return decide_free_space(s, r_sq)
 end

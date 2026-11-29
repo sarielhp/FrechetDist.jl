@@ -261,6 +261,112 @@ Consequences for the paper:
   reported (experiment 1c), before any claim is made, including those in the README and
   docs.
 
+## Results: operation counts against the C++ decider (2026-11-28)
+
+Is the gap the language or the algorithm? `examples/benchmarks/paper/count_ops.rb`
+counts, on the same queries (every 10th file of the sample: 4,000 queries per
+dataset), the free intervals computed, the other distances between points (not those
+inside the free intervals, nor those of prefix lengths, which the C++ code computes
+when it reads a curve), and the boxes of the free-space search. C++: their code built
+with inlining off and run under callgrind (counting only); FrechetDist: its counters.
+
+| Dataset | Free intervals (C++ / FD) | Other distances (C++ / FD) | Boxes (C++ / FD) |
+|---|--:|--:|--:|
+| sigspatial | 98,326 / 518,370 (5.3×) | 1,428,535 / 2,167,480 (1.5×) | 70,317 / 31,934 |
+| characters | 62,002 / 479,750 (7.7×) | 898,340 / 1,396,189 (1.6×) | 36,541 / 34,105 |
+| geolife | 610,834 / 5,746,231 (9.4×) | 5,862,009 / 11,596,094 (2.0×) | 523,453 / 382,593 |
+
+**We do more work, not slower work.** FrechetDist computes 5–9× more free intervals and
+1.5–2× more distances, with as many boxes or fewer. Per operation, Julia is about as fast
+as C++: 2× the distances and several times the intervals cost 1.9–2.7× the time of the
+C++ code built with `-fno-math-errno`. So **a port of our decider to C++ would not beat
+BKN**; their search is more economical. Where it differs: BKN's QSimple search walks a
+box side with distance tests (most of their distances are in `continueQSimpleSearch`)
+and computes a free interval only where a free run starts or ends; ours computes the
+free interval of every segment the boundary rule does not skip by arc length, and of
+two edges of every cell it sweeps.
+
+Consequences:
+- To have a better decider, the search must do less: compute free intervals only at the
+  ends of runs (as QSimple does), and sweep fewer cells. Measure with `count_ops.rb`
+  first, then time.
+- A C++ port is worth doing only once the counts are below BKN's.
+- Otherwise the paper is about something else (the exact distance, Hilbert spaces).
+
+## Results: fewer operations than the C++ decider, and faster (2026-11-29)
+
+After the changes below (not committed yet), on the same 4,000 queries per dataset
+(every 10th file of the sample). Counts: FrechetDist counters; C++: their code with
+counters added (distances in `dist_sqr`, free intervals in `intersection_interval`),
+summed over the files; distances exclude prefix lengths on both sides. Boxes: C++
+counts every cell it reaches as a box, FrechetDist a swept leaf as one, so its column
+adds the cells swept.
+
+| Dataset | Free intervals (C++ / FD) | Distances (C++ / FD) | Boxes (C++ / FD + cells) |
+|---|--:|--:|--:|
+| sigspatial | 65,551 / 39,138 | 1,237,091 / 528,124 | 46,878 / 24,462 |
+| characters | 41,335 / 32,600 | 778,239 / 476,705 | 24,361 / 21,290 |
+| geolife | 407,223 / 320,453 | 5,857,272 / 2,404,407 | 348,969 / 246,212 |
+
+Whole passes (30 runs per file on both sides, min per file, summed), alternating C++
+and FrechetDist, load about 1; `-O3` is `-O3 -march=native -fno-math-errno -flto`:
+
+| Dataset | C++ `-O2 -fno-math-errno` (2 rounds) | C++ `-O3` (3 rounds) | FrechetDist (5 rounds) |
+|---|--:|--:|--:|
+| sigspatial | 8.66–8.74 ms | 8.10–8.36 ms | 4.71–4.79 ms |
+| characters | 4.74–4.79 ms | 4.38–4.51 ms | 4.21–4.34 ms |
+| geolife | 45.5–45.8 ms | 42.5–43.4 ms | 28.7–28.9 ms |
+
+FrechetDist is faster on every dataset against both builds, in every one of these
+rounds. Characters against `-O3`, 10 more alternations at load 0.3–0.75: FrechetDist
+wins 9 (median 4.244 ms against 4.398 ms, 3.5% faster); the round it loses (4.91 ms
+against 4.37 ms) is far outside its other nine (4.21–4.37 ms), as the load rose. It
+was 4–7% slower before the second set of changes below. Against `-O2` (BKN's own CMake
+build is RelWithDebInfo) it is 11% faster.
+
+What did it (each a property of the search or the filters, not of this benchmark):
+- **Side scans by balls of pieces** (free_run_from, first_edges!, line_free): steps that
+  double while the ball of a piece (around its middle vertex, radius the longer arc) is
+  inside or outside the disk, halving otherwise; a scan before any run starts inside
+  when its first vertex is free. Replaced a sqrt per run plus galloping.
+- **Split across the side whose exits are needed** (cuts_columns): a box that must give
+  the exits of one side only is cut across that side (when at most 3× longer than wide,
+  and no obstruction suggests a cut), so each part gives one side; the other cut makes
+  one part give two (its exits and the middle edges). Boxes −23% (characters), −17%
+  (sigspatial), −5% (geolife), with fewer intervals and distances on all three.
+- **Walks shaped as BKN's filters** (adaptive_walk): one loop for both walks, the ball
+  of a step centred at the lower middle vertex as in BKN; every query their greedy
+  filter settles, ours does (24 of 795 characters queries reached the search before).
+- Box trees: halves (no node alignment), no full-box test; leaf sweeps up to 6 cells.
+
+Then, for characters against `-O3` (same answers and operation counts in the search;
+fewer distances in the filters):
+- **Edge ranges**: every box returns the ranges of its exit edges that may be
+  nonempty, and its parts get those of their entries; the scans for the first entries
+  and the clearing of old exits stay inside them, as BKN's lists of intervals do. A box
+  then costs time for the parts of its sides that are reached. Characters −2%.
+- **Phased side scans** (free_run_from): one loop before the run, one in it, one after,
+  each with its own tests, in place of one loop with a state machine: −10% for the scan.
+- **Flat walks** (adaptive_walk): one loop whose steps are inlined helpers returning the
+  next (i, j, step), step 0 to stop; single steps that grow the step as BKN's do.
+- **Points against curves by their ends first** (near_curve, as isPointTooFarFromCurve):
+  the queries far_from settles take a sixth less time.
+- **A margin without a sqrt** (line_free: r − tol/r ≤ √(r² − tol)); the result does not
+  depend on the skip radius.
+- **A short entry** (frechet_c_decide_exact): the endpoint test inline, the rest and the
+  throws out of line.
+- Search time on the free-space class: sigspatial 5.1 → 4.5 ms, characters 3.75 →
+  3.59 ms, geolife 31.6 → 27.0 ms.
+
+No regressions elsewhere (against 63da42c, after all of the changes): bisection on the
+frog pairs 89.5 → 21.6 ms, the exact distance 1232 → 1139 ms, high dimension (PEMS, 24
+decisions, min of 5) sausage tree 0.055 → 0.047 s, box tree 0.064 → 0.044 s. Answers: the 120,000 sample queries
+agree with C++; snapshots unchanged. The stress test of long segments (12,000 decisions
+against the cell sweep) differs from 63da42c only at r equal to the computed distance d,
+where the answer is a rounding tie (disagreements 25 → 65: box search 5 → 29, full
+decision 20 → 36), and at one r = d(1 + 1e-12), where the box search now agrees with the
+full decision (true, as r > d).
+
 ## Status
 
 | # | Experiment | Status |
@@ -269,5 +375,6 @@ Consequences for the paper:
 | 2 | Counters | done (above); plot of work against n·m to do |
 | 3 | Hardness | done: by l and by answer (yes/no); plots to do |
 | 1b | Against BKN, query by query | done: the gap was a compiler flag (above) |
-| 1c | Rerun every C++ comparison with result-neutral flags | next (decider done) |
+| 1c | Rerun every C++ comparison with result-neutral flags | decider done; distance, exact to do |
+| 1d | Operation counts against BKN | done: fewer operations and faster on all three, against both `-O2` and `-O3 -march=native` C++ (2026-11-29) |
 | 4–12 | | not started |

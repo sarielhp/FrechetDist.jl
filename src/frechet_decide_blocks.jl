@@ -33,6 +33,9 @@
 also the number of segments of the bottom nodes of the trees (BoxTree, LazyBoxTree)."""
 const DECIDE_BLOCK = 8
 
+"""The largest boxes (in cells) of the free-space decision that are swept cell by cell."""
+const SWEEP_CELLS = 6
+
 # A segment tree over the segments 1:ncell of a curve: its N bottom nodes (N a power of
 # two) are the runs of DECIDE_BLOCK consecutive segments, node 1 is all of them, the
 # children of node v are 2v and 2v + 1, and its parent v >> 1 (so the tree needs no
@@ -153,55 +156,34 @@ function node_range(t::PieceTree, v::Int)::UnitRange{Int}
     return first:min(first+size-1, t.ncell)
 end
 
-# Whether every point of the piece of node u is within the radius of every point of the
-# piece of node v: by the largest squared distance between their bounding boxes.
-function pieces_within(
-    tp::AbstractBoxTree,
-    tq::AbstractBoxTree,
-    u::Int,
-    v::Int,
-    r_sq::Float64,
-)::Bool
-    node_box!(tp, u)
-    node_box!(tq, v)
-    far = 0.0
-    A, B = tp.box, tq.box
-    d = size(A, 1) >> 1
-    # In bounds: u and v are nodes of their trees, whose matrices have the same rows.
-    @inbounds for c in 1:d
-        span = max(A[d+c, u] - B[c, v], B[d+c, v] - A[c, u])
-        far += span * span
-    end
-    return far * (1.0 + 1.0e-9) <= r_sq
-end
-
 # One exit side of a full box, e[r]: its right edges (in `left`) or its top edges (in
 # `bot`), which hold the entries through the opposite side on input. Entered through
 # the adjacent side (`across`), all of it is reachable; otherwise it is reachable from
 # its first entry on (entered from the left at row j, the right edges from j up).
-function full_side!(e, r::UnitRange{Int}, across::Bool)
+# Returns the edges that may be nonempty.
+function full_side!(e, r::UnitRange{Int}, across::Bool)::UnitRange{Int}
     if across
         fill!(view(e, r), (0.0, 1.0))
-        return nothing
+        return r
     end
     k = findfirst(t -> !free_is_empty(e[t]), r)
-    k === nothing && return nothing
+    k === nothing && return NO_EDGES
     t0 = r[k]
     lo = e[t0][1]
     for t in r
         e[t] = t < t0 ? FREE_EMPTY : (t == t0 ? (lo, 1.0) : (0.0, 1.0))
     end
-    return nothing
+    return t0:last(r)
 end
 
 # A full box: the reachable parts of its right edges (left[rows]) and top edges
-# (bot[cols]) from where it is entered.
+# (bot[cols]) from where it is entered. Returns the edges of the top and right sides
+# that may be nonempty.
 function full_box!(left, bot, rows::UnitRange{Int}, cols::UnitRange{Int})
     from_left = any(j -> !free_is_empty(left[j]), rows)
     from_below = any(i -> !free_is_empty(bot[i]), cols)
-    full_side!(left, rows, from_below)
-    full_side!(bot, cols, from_left)
-    return nothing
+    right = full_side!(left, rows, from_below)
+    return full_side!(bot, cols, from_left), right
 end
 
 # The cells (i, rows) one by one, as in decide_column!: `left` holds their left edges
@@ -232,381 +214,545 @@ function first_row_bottoms(s, n::Int, r_sq)
     return row
 end
 
-# Whether every vertex of p[is] is within the radius of every vertex of q[js], with a
-# margin; then every free interval of the cells between them is (0, 1), the distance
-# being convex along the segments.
-function vertices_within(sw::FreeSweep, is::UnitRange{Int}, js::UnitRange{Int})::Bool
-    p, q = sw.s.p, sw.s.q
-    lim = sw.r_sq * (1.0 - 1.0e-9)
-    for i in is, j in js
-        fp_dist_sq(p[i], q[j]) <= lim || return false
-    end
-    return true
+# The state of a search: its edges, along the segments of Q (`left`) and of P (`bot`),
+# and the exits of the last cell that hold its reachable part (`corner`, set by
+# box_exits!). One per task, reused from search to search, as the C++ code of Bringmann,
+# Künnemann and Nusser reuses its vectors: no allocation (so no garbage collection), and
+# the memory of the last search, likely still in cache. A search runs to its end without
+# yielding, so the task's searches never overlap.
+mutable struct SearchState
+    left::Vector{NTuple{2,Float64}}
+    bot::Vector{NTuple{2,Float64}}
+    corner::Int
 end
 
-# The recursive decomposition of one decision.
+SearchState() = SearchState(NTuple{2,Float64}[], NTuple{2,Float64}[], 0)
+
+# The recursive decomposition of one decision. Boxes of at most `leaf` cells are swept
+# cell by cell.
 struct BoxSweep{S,TP,TQ}
     sweep::FreeSweep{S}
     tp::TP
     tq::TQ
     leaf::Int
+    n::Int  # the vertices of P
+    m::Int  # the vertices of Q
+    state::SearchState  # the edges, and the exits of the last cell (see SearchState)
+    lp::Vector{Float64}  # the prefix lengths of P
+    lq::Vector{Float64}  # and of Q
+    r::Float64  # the radius
 end
 
-# Box (u, v) (node u of P's tree, node v of Q's), entered through left[rows] and
-# bot[cols]: replaces them by its right and top edges.
-function box_step!(left, bot, bs::BoxSweep, u::Int, v::Int)
-    cols, rows = node_range(bs.tp, u), node_range(bs.tq, v)
-    (isempty(cols) || isempty(rows)) && return nothing
+# The exits of a box: its top edges (in `bot`) and its right edges (in `left`).
+# NEED_EITHER: one of the two suffices (the box of the last cell, whose top-right corner
+# is the end of the diagram).
+const NEED_TOP, NEED_RIGHT, NEED_EITHER = 1, 2, 4
+
+# The free run of a side (see free_run), and that of a side not computed yet.
+const Run = Tuple{Int,Int,Tuple{Float64,Float64},Tuple{Float64,Float64}}
+const RUN_UNKNOWN = (-2, 0, FREE_EMPTY, FREE_EMPTY)
+const RUN_INVALID = (-1, 0, FREE_EMPTY, FREE_EMPTY)
+
+# What is known of a side: the free run of its segments up to `to` (as free_run gives it,
+# so one run or none), and `to`; SCAN_NONE when nothing is.
+const Scan = Tuple{Run,Int}
+const SCAN_NONE = (RUN_UNKNOWN, 0)
+
+# What a box passes to a part: the exits the part must give (NEED_TOP, NEED_RIGHT); what
+# it knows of its top and right sides (Scan); the nodes of its box test; and where its
+# entries may be: every bottom entry outside the columns `bot_in` is empty (FREE_EMPTY),
+# and every left entry outside the rows `left_in` (edge ranges).
+struct Part
+    need::Int
+    top::Scan
+    right::Scan
+    tested::Tuple{Int,Int}
+    bot_in::UnitRange{Int}
+    left_in::UnitRange{Int}
+end
+
+# An edge range: a range of the edges of bot or left outside which every edge is
+# FREE_EMPTY, as box_exits! and Part give them. Edge ranges bound the scans for the first entries of a box and the
+# writes of its exits, as the lists of intervals of the search of Bringmann, Künnemann
+# and Nusser bound theirs: a box then takes time for the parts of its sides that are
+# reached, not for all of them.
+const NO_EDGES = 1:0
+
+# The smallest range containing the ranges a and b (each possibly empty).
+function edge_hull(a::UnitRange{Int}, b::UnitRange{Int})::UnitRange{Int}
+    isempty(a) && return b
+    isempty(b) && return a
+    return min(first(a), first(b)):max(last(a), last(b))
+end
+
+# The part of the range a in ks (empty when they do not meet).
+edge_clip(a::UnitRange{Int}, ks::UnitRange{Int})::UnitRange{Int} =
+    max(first(a), first(ks)):min(last(a), last(ks))
+
+# The exits that someone reads: no one reads the right edges of a box on the right side of
+# the diagram, nor the top edges of one on its top side, except for the last cell, where
+# either tells whether the end is reached.
+function box_need(bs::BoxSweep, cols::UnitRange{Int}, rows::UnitRange{Int})::Int
+    at_right, at_top = last(cols) == bs.n - 1, last(rows) == bs.m - 1
+    (at_right && at_top) && return NEED_TOP | NEED_RIGHT | NEED_EITHER
+    at_right && return NEED_TOP
+    at_top && return NEED_RIGHT
+    return NEED_TOP | NEED_RIGHT
+end
+
+# Box (cols, rows), entered through left[rows] and bot[cols]: replaces the exits in
+# part.need by what is reachable on them; the others are left as they are, for an
+# enclosing box, which has decided them, or for no one. u and v are nodes of the trees
+# whose ranges contain cols and rows; `part` what the enclosing box knows (Part).
+# Returns the edges of bot[cols] and of left[rows] that may then be nonempty (edge ranges).
+#
+# - A box that nothing enters is skipped (its exits are as empty as its entries), and one
+#   entered through one side only loses the rows (or columns) before the first entry.
+# - A box whose two curve pieces are within r of each other is free (box_full).
+# - A box of at most `leaf` cells is swept cell by cell.
+# - Otherwise each exit needed is decided from its side alone when it can be (side_exit:
+#   its free part is one run, all of it reachable); the box is split in two across its
+#   longer side when one is not, and the exits decided are written after the parts.
+function box_exits!((left, bot), bs::BoxSweep, (u, cols), (v, rows), part::Part)
+    need = part.need & box_need(bs, cols, rows)
+    # Not processed: its edges hold its entries.
+    (need == 0 || isempty(cols) || isempty(rows)) &&
+        return edge_clip(part.bot_in, cols), edge_clip(part.left_in, rows)
     xp_add!(:boxes)
-    box_entered(left, bot, cols, rows) || return nothing  # its exits are as empty as its entries
-    if box_full(bs, u, v)
-        full_box!(left, bot, rows, cols)
-    elseif length(cols) + length(rows) <= BOUNDARY_RULE_MAX &&
-           boundary_exits!(left, bot, bs, cols, rows)
-        xp_add!(:boxes_boundary)  # the exits are written
-    elseif (length(cols) <= bs.leaf || is_bottom(bs.tp, u)) &&
-           (length(rows) <= bs.leaf || is_bottom(bs.tq, v))
-        leaf_box!(left, bot, bs, cols, rows)
-    else
-        xp_add!(:boxes_split)
-        split_box!(left, bot, bs, u, v)
+    cols, rows, (from, bin, lin) = box_entry(left, bot, cols, rows, part)
+    isempty(cols) && return NO_EDGES, NO_EDGES  # its exits are as empty as its entries
+    u, v = node_of(bs.tp, u, cols), node_of(bs.tq, v, rows)
+    box_full(bs, (u, cols), (v, rows), part.tested) &&
+        return full_box!(left, bot, rows, cols)
+    if length(cols) * length(rows) <= bs.leaf
+        xp_add!(:boxes_leaf_swept)
+        for i in cols
+            bot[i] = column_cells!(left, bot[i], bs.sweep, i, rows)
+        end
+        return nonempty_edges(bot, cols), nonempty_edges(left, rows)
     end
-    return nothing
+    rt, rr, done, known, split = side_exits(
+        (left, bot),
+        bs,
+        (u, cols),
+        (v, rows),
+        (need, from, part.top, part.right),
+    )
+    open = (need & NEED_EITHER != 0 && done != 0) ? 0 : need & ~done
+    if open != 0
+        xp_add!(:boxes_split)
+        box = Part(open, known..., (u, v), bin, lin)
+        bin, lin = split_exits!((left, bot), bs, (u, cols), (v, rows), (box, split))
+    else
+        xp_add!(:boxes_boundary)
+        need & NEED_EITHER != 0 && (bs.state.corner = done)
+    end
+    done & NEED_TOP != 0 && (bin = write_run!(bot, cols, rt, bin))
+    done & NEED_RIGHT != 0 && (lin = write_run!(left, rows, rr, lin))
+    return bin, lin
 end
 
-# Whether something enters the box through left[rows] or bot[cols]. (With the switch
-# :skip_unentered off, in the experiments, every box is treated as entered.)
-function box_entered(left, bot, cols::UnitRange{Int}, rows::UnitRange{Int})::Bool
-    entered =
-        any(i -> !free_is_empty(bot[i]), cols) || any(j -> !free_is_empty(left[j]), rows)
-    entered && return true
-    xp_add!(:boxes_unentered)
-    return !xp_use(:skip_unentered)
+# The part of the box after its empty entries, the sides it is entered through
+# (FROM_BOTTOM, FROM_LEFT) and the entries that may be nonempty (edge ranges, from the
+# first nonempty one): unchanged when it is entered through both; from the first entry
+# on when through one only (the cells before it are never reached); empty ranges when
+# nothing enters it. The search for the first entries stays in the edges that `part`
+# says may be nonempty. (With the switch :skip_unentered off, in the experiments, every
+# box is treated as entered through both sides.)
+@inline function box_entry(
+    left,
+    bot,
+    cols::UnitRange{Int},
+    rows::UnitRange{Int},
+    part::Part,
+)
+    b, l = edge_clip(part.bot_in, cols), edge_clip(part.left_in, rows)
+    xp_use(:skip_unentered) || return cols, rows, (FROM_BOTTOM | FROM_LEFT, b, l)
+    bin = first_entry(bot, first(b), last(b)):last(b)
+    lin = first_entry(left, first(l), last(l)):last(l)
+    if isempty(bin) && isempty(lin)
+        xp_add!(:boxes_unentered)
+        return 1:0, 1:0, (0, bin, lin)
+    end
+    isempty(bin) && return cols, first(lin):last(rows), (FROM_LEFT, bin, lin)
+    isempty(lin) && return first(bin):last(cols), rows, (FROM_BOTTOM, bin, lin)
+    return cols, rows, (FROM_BOTTOM | FROM_LEFT, bin, lin)
 end
 
-# Whether the pieces of box (u, v) are all within the radius of each other.
-function box_full(bs::BoxSweep, u::Int, v::Int)::Bool
-    (xp_use(:full_box) && pieces_within(bs.tp, bs.tq, u, v, bs.sweep.r_sq)) || return false
+# The first k in lo:hi with e[k] not empty; hi + 1 if none.
+function first_entry(e, lo::Int, hi::Int)::Int
+    # In bounds: lo:hi are edges of e.
+    @inbounds while lo <= hi && free_is_empty(e[lo])
+        lo += 1
+    end
+    return lo
+end
+
+# The edges of e[ks] from its first nonempty one to its last (empty if none).
+function nonempty_edges(e, ks::UnitRange{Int})::UnitRange{Int}
+    lo, hi = first(ks), last(ks)
+    # In bounds: ks are edges of e.
+    @inbounds while lo <= hi && free_is_empty(e[lo])
+        lo += 1
+    end
+    @inbounds while hi > lo && free_is_empty(e[hi])
+        hi -= 1
+    end
+    return lo:hi
+end
+
+const FROM_BOTTOM, FROM_LEFT = 1, 2
+
+# The smallest node of t below u whose range contains ks (u's does).
+function node_of(t::PieceTree, u::Int, ks::UnitRange{Int})::Int
+    while !is_bottom(t, u)
+        mid = last(node_range(t, 2u))
+        if last(ks) <= mid
+            u = 2u
+        elseif first(ks) > mid
+            u = 2u + 1
+        else
+            break
+        end
+    end
+    return u
+end
+
+# ks in two: at the boundary of the children of u (the smallest node containing it), or
+# in halves inside a bottom node.
+function split_range(t::PieceTree, u::Int, ks::UnitRange{Int})
+    is_bottom(t, u) && return halves(ks)
+    mid = last(node_range(t, 2u))
+    return first(ks):mid, (mid+1):last(ks)
+end
+
+split_range(::AbstractBoxTree, ::Int, ks::UnitRange{Int}) = halves(ks)
+node_of(::AbstractBoxTree, u::Int, ::UnitRange{Int}) = u
+
+halves(r::UnitRange{Int}) = (m = (first(r) + last(r)) >> 1; (first(r):m, (m+1):last(r)))
+
+# The box in two (across the side that cuts_columns picks), each part with the exits it
+# must give: the middle edges for the other part, and those of the box still undecided
+# (box.need). The parts inherit the free runs of the sides they share with the box, and
+# the entries that may be nonempty on the entry sides they share with it (box.bot_in and
+# box.left_in: unchanged until they are processed, as the first part writes only the
+# middle edges and its exits); the entries of the second part on the middle edges are
+# those that the first returns. Returns the edges of bot[cols] and left[rows] that may
+# then be nonempty, as box_exits!.
+@inline function split_exits!(
+    (left, bot),
+    bs::BoxSweep,
+    (u, cols),
+    (v, rows),
+    (box, (sc, sr)),
+)
+    need, rt, rr, tested = box.need, box.top, box.right, box.tested
+    bin, lin = box.bot_in, box.left_in
+    bt = first(cols) < sc <= last(cols) ? sc : 0
+    br = first(rows) < sr <= last(rows) ? sr : 0
+    if cuts_columns(need, (bt, br), length(cols), length(rows))
+        c1, c2 = bt > 0 ? (first(cols):(bt-1), bt:last(cols)) : split_range(bs.tp, u, cols)
+        one = Part((need & NEED_TOP) | NEED_RIGHT, rt, SCAN_NONE, tested, bin, lin)
+        b1, l1 = box_exits!((left, bot), bs, (u, c1), (v, rows), one)
+        two = Part(need, rt, rr, tested, bin, l1)
+        b2, l2 = box_exits!((left, bot), bs, (u, c2), (v, rows), two)
+        return edge_hull(b1, b2), l2
+    end
+    r1, r2 = br > 0 ? (first(rows):(br-1), br:last(rows)) : split_range(bs.tq, v, rows)
+    one = Part((need & NEED_RIGHT) | NEED_TOP, SCAN_NONE, rr, tested, bin, lin)
+    b1, l1 = box_exits!((left, bot), bs, (u, cols), (v, r1), one)
+    two = Part(need, rt, rr, tested, b1, lin)
+    b2, l2 = box_exits!((left, bot), bs, (u, cols), (v, r2), two)
+    return b2, edge_hull(l1, l2)
+end
+
+# Whether split_exits! cuts the columns of a box (nc columns, nr rows) rather than its
+# rows: at the column bt or the row br where an obstruction suggests (0: none; the one
+# across the longer side when both do); without one, across the longer side, except that
+# a box that must give the exits of one side only (`need`) is cut across that side when
+# it is not more than SPLIT_ONE_SIDE times longer: then each part gives one side too,
+# where the other cut has one part give both (its exits and the middle edges).
+# (With the switch :one_side_split off, in the experiments, always across the longer side.)
+function cuts_columns(need::Int, (bt, br), nc::Int, nr::Int)::Bool
+    bt > 0 && br > 0 && return nc >= nr
+    bt > 0 && return true
+    br > 0 && return false
+    if xp_use(:one_side_split)
+        need == NEED_TOP && nr > 1 && SPLIT_ONE_SIDE * nr >= nc && return false
+        need == NEED_RIGHT && nc > 1 && SPLIT_ONE_SIDE * nc >= nr && return true
+    end
+    return nc >= nr
+end
+
+const SPLIT_ONE_SIDE = 3
+
+# Whether every point of the pieces of the box is within the radius of every point of
+# the other, by the test of the nodes of the trees (pieces_within), unless an enclosing
+# box did it on the same nodes (`tested`). Not for box trees: the scans of its sides
+# decide the exits of such a box for a few distances (free_run: from a free vertex, by
+# the balls of the pieces), as the search of Bringmann, Künnemann and Nusser does, which
+# has no such test; a test of every box (by the balls of its pieces) cost more than it
+# saved on their decider benchmark, where 3.5% of the boxes pass it.
+box_full(::BoxSweep{S,<:AbstractBoxTree,<:AbstractBoxTree}, _, _, _) where {S} = false
+
+function box_full(bs::BoxSweep, (u, _), (v, _), tested)::Bool
+    (xp_use(:full_box) && (u, v) != tested) || return false
+    pieces_within(bs.tp, bs.tq, u, v, bs.sweep.r_sq) || return false
     xp_add!(:boxes_full)
     return true
 end
 
-# A leaf box: settled whole when its vertices are all within the radius of each other,
-# otherwise swept cell by cell.
-function leaf_box!(left, bot, bs::BoxSweep, cols::UnitRange{Int}, rows::UnitRange{Int})
-    if xp_use(:leaf_full) &&
-       vertices_within(bs.sweep, first(cols):(last(cols)+1), first(rows):(last(rows)+1))
-        xp_add!(:boxes_leaf_full)
-        full_box!(left, bot, rows, cols)
-        return nothing
-    end
-    xp_add!(:boxes_leaf_swept)
-    for i in cols
-        bot[i] = column_cells!(left, bot[i], bs.sweep, i, rows)
-    end
-    return nothing
-end
-
-# The exits of a box from its boundaries alone, as in the pruning rules of Bringmann,
-# Künnemann and Nusser ("Walking the dog fast in practice"). The free part of its top
-# edge (vertex q[j] against the segments `cols` of P) is often one interval. Then what is
-# reachable on it is all of it or nothing:
-#   - empty: nothing;
-#   - starting at the top-left corner of the box, reachable from the left: all of it,
-#     along the edge itself;
-#   - starting at x, with x reachable on the bottom edge and the vertical segment from
-#     there to the top free: all of it (nothing before x is free).
-# The vertical segment is checked with the free intervals of the cells it crosses (x in
-# the free interval of each of their top edges), so the result is what the cells would
-# give one by one: the reachable part of each top edge is then entered from below at a
-# point at most x, and contains x. The same for the right edge, by symmetry. Both exits are
-# decided before either is written (each reads the inputs of the other); when one is not
-# decided this way, the box is split. Returns whether the exits were written.
-function boundary_exits!(
-    left,
-    bot,
+# The exits in `need` that the sides decide (side_exit): returns the free runs of the top
+# and right sides (RUN_UNKNOWN for those not needed; the part reachable, for those
+# decided), the exits decided (with NEED_EITHER, the right side is not tried once the
+# top is decided), what is known of the two sides (Scan), for the parts, and where the
+# undecided exits suggest to split the box (a column, a row; 0 for none). With the switch :boundary_rule off, in the experiments, none.
+@inline function side_exits(
+    (left, bot),
     bs::BoxSweep,
-    cols::UnitRange{Int},
-    rows::UnitRange{Int},
+    (u, cols),
+    (v, rows),
+    (need, from, rt, rr),
 )
-    xp_use(:boundary_rule) || return false
+    xp_use(:boundary_rule) ||
+        return RUN_UNKNOWN, RUN_UNKNOWN, 0, (SCAN_NONE, SCAN_NONE), NO_SPLIT
     s, r_sq = bs.sweep.s, bs.sweep.r_sq
-    r = sqrt(r_sq)
-    j_top, i_right = last(rows) + 1, last(cols) + 1
-    top = (k -> free_q_on_p(s, j_top, k, r_sq))
-    right = (k -> free_p_on_q(s, i_right, k, r_sq))
-    run_t = free_run((s.q[j_top], s.p, tree_lens(bs.tp)), cols, r, top)
-    t = edge_exit(run_t, cols, left[last(rows)], bot)
-    t == EXIT_UNKNOWN && return false
-    if t == EXIT_LINE
-        x = run_t[3][1]
-        all(
-            j -> (
-                xp_add!(:boundary_intervals);
-                in_interval(x, free_q_on_p(s, j + 1, run_t[1], r_sq))
-            ),
-            rows,
-        ) || return false
+    decided = 0
+    top = right = RUN_UNKNOWN
+    kt, kr = rt, rr
+    split = NO_SPLIT  # (column, row)
+    if need & NEED_TOP != 0
+        j = last(rows) + 1
+        top, done, kt, (along, across) = one_exit(
+            ((s.q[j], s.p, bs.lp), bs.r, r_sq, k -> free_q_on_p(s, j, k, r_sq)),
+            (rt, bs.tp, u, cols),
+            (left[last(rows)], bot, from == FROM_BOTTOM),
+            (s.p, (s.q, bs.lq), rows, (r_sq, bs.r)),
+        )
+        done ? (decided |= NEED_TOP) : (split = (along, across))
     end
-    run_r = free_run((s.p[i_right], s.q, tree_lens(bs.tq)), rows, r, right)
-    u = edge_exit(run_r, rows, bot[last(cols)], left)
-    u == EXIT_UNKNOWN && return false
-    if u == EXIT_LINE
-        y = run_r[3][1]
-        all(
-            i -> (
-                xp_add!(:boundary_intervals);
-                in_interval(y, free_p_on_q(s, i + 1, run_r[1], r_sq))
-            ),
-            cols,
-        ) || return false
+    if need & NEED_RIGHT != 0 && !(need & NEED_EITHER != 0 && decided != 0)
+        i = last(cols) + 1
+        right, done, kr, (along, across) = one_exit(
+            ((s.p[i], s.q, bs.lq), bs.r, r_sq, k -> free_p_on_q(s, i, k, r_sq)),
+            (rr, bs.tq, v, rows),
+            (bot[last(cols)], left, from == FROM_LEFT),
+            (s.q, (s.p, bs.lp), cols, (r_sq, bs.r)),
+        )
+        done ||
+            (split = (split[1] > 0 ? split[1] : across, split[2] > 0 ? split[2] : along))
+        done && (decided |= NEED_RIGHT)
     end
-    write_run!(bot, cols, run_t)
-    write_run!(left, rows, run_r)
-    return true
+    return top, right, decided, (kt, kr), split
 end
 
-const EXIT_ALL, EXIT_LINE, EXIT_UNKNOWN = 1, 2, 3
+# One exit side: its free run (known_run, from `known`: what an enclosing box knows of the
+# side, the tree, the node and the range), whether side_exit decides it, what is known of
+# the side, and where to split the box when it is not decided (along the side, across it:
+# side_exit; where a second free run starts).
+@inline function one_exit(side, (known, t, u, ks), entry, across)
+    run, known = known_run(known, side, t, u, ks)
+    done, run, split = side_exit(run, ks, entry, across)
+    run[1] < 0 && (split = (known[2] + 1, 0))  # where the second run starts
+    return run, done, known, split
+end
 
-# The largest box (its columns plus its rows) whose exits are tried from its boundaries.
-const BOUNDARY_RULE_MAX = 256
+# The free run of a side on ks (RUN_INVALID when it is not one run), from what an enclosing
+# box knows of it (Scan), restricted to ks, and the segments after it, scanned
+# (free_run_from); and what is then known of the side on ks. A scan stops at the segment that
+# makes the free part more than one run.
+@inline function known_run((run, to)::Scan, side, t, u::Int, ks::UnitRange{Int})
+    if run[1] == RUN_UNKNOWN[1] || to < first(ks)
+        st, from = RUN_START, first(ks)
+    else
+        b = min(to, last(ks))
+        run = clamp_run(run, first(ks), b)
+        b == last(ks) && return run, (run, b)
+        st, from = open_run(run, b), b + 1
+    end
+    src, r, _, iv = side
+    st, stop = free_run_from(st, src, from:last(ks), r, iv)
+    if stop == 0
+        run = finish_run(st, last(ks))
+        return run, (run, last(ks))
+    end
+    return RUN_INVALID, (finish_run(st, stop - 1), stop - 1)
+end
 
-@inline in_interval(x::Float64, iv::Tuple{Float64,Float64}) = iv[1] <= x <= iv[2]
+# The free run (k0, k1, e0, e1) of segments that contain a..b, restricted to a..b.
+function clamp_run((k0, k1, e0, e1)::Run, a::Int, b::Int)::Run
+    k0 == 0 && return (k0, k1, e0, e1)
+    lo, hi = max(k0, a), min(k1, b)
+    lo > hi && return RUN_START
+    elo = lo == k0 ? e0 : (lo == k1 ? e1 : (0.0, 1.0))
+    ehi = hi == k1 ? e1 : (hi == k0 ? e0 : (0.0, 1.0))
+    return (lo, hi, elo, ehi)
+end
 
-# The free part of the segments ks of the curve x (prefix lengths lens) for the point c,
-# when it is one run of consecutive segments: (k0, k1, e0, e1), its first and last
-# segments and their free intervals (`iv(k)`); k0 = 0 when it is empty, -1 when it is not
-# one run. Inside the run the free intervals are (0, 1) (both ends of the segment are
-# free). Runs of segments are skipped by arc length: from a vertex at distance D > r, the
-# segments within arc length D - r of it are empty; from one at distance D < r, those
-# within r - D are (0, 1). The margins, 1e-9 of D + r and of r, are far above the rounding
-# of free_interval, so the skipped segments are those it computes as empty or as (0, 1)
-# (both ends inside).
-function free_run(src, ks::UnitRange{Int}, r::Float64, iv::F) where {F}
-    st = (0, 0, FREE_EMPTY, FREE_EMPTY)
-    k, kend = first(ks), last(ks)
-    while k <= kend
-        inside = st[1] != 0 && st[2] == 0
-        kk = xp_use(:arc_skip) ? skip_known(src, k, kend, r, inside) : k
-        if kk > k
-            inside && (st = (st[1], 0, st[3], (0.0, 1.0)))
-            k = kk
+# The state of free_run_from after segment b, from the free run of the segments up to b:
+# the run is still open when it reaches b.
+open_run((k0, k1, e0, e1)::Run, b::Int) =
+    (k0 > 0 && k1 == b) ? (k0, 0, e0, e1) : (k0, k1, e0, e1)
+
+# Whether one exit side of a box is decided by its free run (free_run), as in the pruning
+# rules of Bringmann, Künnemann and Nusser ("Walking the dog fast in practice"): when the
+# free part is one run (or none), what is reachable on it is all of it or nothing:
+#   - empty: nothing;
+#   - starting at the first corner of the side, reachable from the entry before it
+#     (`corner`): all of it, along the side itself;
+#   - starting at x, with x reachable on the opposite entry (`entry`) and the segment across
+#     the box from there free: all of it (nothing before x is free);
+#   - when the box is entered through the opposite side only (`only`, its range starting at
+#     the first entry, at x), starting before x, and the segment across from x free: all of
+#     it from x on (nothing before x is reachable).
+# The segment across is checked at the vertices it crosses (line_free), so the result is
+# what the cells would give one by one: the reachable part of each crossed edge contains x.
+# `across` is (x, (y, ly), ks, (r_sq, r)): the curve of the side, the other curve and its
+# prefix lengths, the box's range on it, and the radius (squared, and not). Returns whether the side is
+# decided, its run (the part reachable, when it is decided) and, when it is not, where the
+# obstruction suggests to split the box (along the side, across it; 0 for neither):
+# before the start of the run when that is not reachable, below the vertex where the
+# segment across is not free.
+@inline function side_exit(run, ks::UnitRange{Int}, (corner, entry, only), across)
+    k0, k1, e0, e1 = run
+    if only && k0 == first(ks) && e0[1] < entry[k0][1]
+        x = entry[k0][1]  # the first entry, after the start of the run
+        k1 == k0 && e0[2] < x && return true, (0, 0, FREE_EMPTY, FREE_EMPTY), NO_SPLIT
+        jj = line_across(x, k0, across)
+        jj == 0 || return (xp_add!(:exits_line); false), run, (0, jj - 1)
+        e = (x, e0[2])
+        return true, (k0, k1, e, k1 == k0 ? e : e1), NO_SPLIT
+    end
+    t = edge_exit(run, ks, corner, entry)
+    t == EXIT_ALL && return true, run, NO_SPLIT
+    if t == EXIT_UNKNOWN
+        xp_add!(k0 < 0 ? :exits_runs : :exits_entry)
+        return false, run, NO_SPLIT
+    end
+    jj = line_across(e0[1], k0, across)
+    jj == 0 && return true, run, NO_SPLIT
+    xp_add!(:exits_line)
+    return false, run, (0, jj - 1)
+end
+# The first vertex of the other curve where the segment across the box at the point t of
+# segment k of its side is not free (0 if it is free). Its last vertex, the point of the
+# side, is not checked: t is in the free interval of the side on segment k (the start of
+# its run, or an entry inside it), as the cells compute it.
+function line_across(t::Float64, k::Int, (x, yl, js, radii))::Int
+    # In bounds: k is a segment of x.
+    return @inbounds line_free((x[k], x[k+1], t), yl, (first(js)+1):last(js), radii)
+end
+
+# The first of the vertices y[js] farther than the radius from the point a + t (b - a), 0
+# if none (ly: the prefix lengths of y): decided by its squared distance to each, with a
+# margin far above its rounding (1e-9 of r^2, 1e-12 of |b - a|^2), and otherwise (or for
+# virtual points: point_dist_sq) by the free interval of the vertex on the segment, as
+# the cells compute it. Runs of vertices are skipped by the balls of their pieces
+# (piece_ball), with steps that double while the ball is within the radius and halve when
+# it is not, as in free_run (with the margins 1e-9 of r and 1e-11 of the length of y).
+# The radius is given squared and not, as (r_sq, r).
+function line_free(
+    (a, b, t),
+    (y, ly),
+    js::UnitRange{Int},
+    (r_sq, r)::NTuple{2,Float64},
+)::Int
+    dd = fp_dist_sq(a, b)
+    tol = 1.0e-9 * r_sq + 1.0e-12 * dd
+    # The balls must lie within sqrt(r^2 - tol); r - tol / r is at most that, and needs no
+    # square root (none is skipped when the margin exceeds r^2, for a segment ab far
+    # longer than r, nor when r = 0). In bounds: ly is not empty.
+    r_in = (r - tol / r) * (1.0 - 1.0e-9) - 1.0e-11 * @inbounds ly[end]
+    j, jend = first(js), last(js)
+    step = 1
+    while j <= jend
+        step = min(step, jend + 1 - j)
+        # In bounds: j + step - 1 <= jend, vertices of y.
+        mc, rad = @inbounds piece_ball(y, ly, j, j + step - 1)
+        h = point_dist_sq(a, b, t, mc)
+        s = r_in - rad
+        if s > 0.0 && h <= s * s
+            j, step = j + step, 2step
+        elseif step > 1
+            step >>= 1
         else
-            xp_add!(:boundary_intervals)
-            st = run_step(st, k, iv(k))
-            st[1] < 0 && return st
-            k += 1
+            # In bounds: j <= jend, a vertex of y.
+            line_point_free((a, b, t), @inbounds(y[j]), h, (r_sq, tol)) || return j
+            j, step = j + 1, 2
         end
     end
-    k0, k1, e0, e1 = st
-    return (k0, (k0 != 0 && k1 == 0) ? kend : k1, e0, e1)
+    return 0
 end
 
-# The first segment from k on (kend + 1 if none) that the arc lengths leave open, for the
-# point c against the curve x with prefix lengths lens: outside the run, the segments
-# before it are certainly empty; inside, certainly (0, 1) (see free_run).
-@inline function skip_known((c, x, lens), k::Int, kend::Int, r::Float64, inside::Bool)
-    # In bounds: k <= kend, a segment of x, so x[k] and lens[kk + 1] for kk <= kend exist.
-    D = @inbounds fp_dist(c, x[k])
-    # The margin grows with D outside: the rounding of a free interval grows with the
-    # distance of the point to the segment.
-    lim = inside ? r * (1.0 - 1.0e-9) - D : (D - r) - 1.0e-9 * (D + r)
-    kk = k
-    @inbounds while kk <= kend && lens[kk+1] - lens[k] < lim
-        kk += 1
-    end
-    return kk
-end
-
-# The state of free_run, (k0, k1, e0, e1), after segment k, of free interval e: k1 is set
-# when the run ends, and k0 = -1 when a second run starts or the run breaks at a vertex.
-@inline function run_step((k0, k1, e0, e1), k::Int, e::Tuple{Float64,Float64})
-    free_is_empty(e) && return (k0, (k0 != 0 && k1 == 0) ? k - 1 : k1, e0, e1)
-    k1 != 0 && return (-1, 0, e0, e1)
-    k0 == 0 && return (k, 0, e, e)
-    e1[2] < 1.0 && return (-1, 0, e0, e1)
-    return (k0, 0, e0, e)
-end
-
-# The exit of one edge of a box from its free run (free_run): EXIT_ALL when all of its
-# free part is reachable (or it has none), EXIT_LINE when it is if the segment across
-# the box from the start of the run is free, EXIT_UNKNOWN otherwise. `corner` is the
-# reachable part of the entry edge that ends at the first point of the edge (the left
-# edge of the top-left cell, for the top edge); `entry[k]` that of the opposite edge of
-# segment k.
-function edge_exit((k0, _, e0, _), ks::UnitRange{Int}, corner, entry)
-    k0 < 0 && return EXIT_UNKNOWN
-    k0 == 0 && return EXIT_ALL
-    x = e0[1]
-    if k0 == first(ks) && x == 0.0 && !free_is_empty(corner) && corner[2] == 1.0
-        return EXIT_ALL
-    end
-    en = entry[k0]
-    (!free_is_empty(en) && in_interval(x, en)) && return EXIT_LINE
-    return EXIT_UNKNOWN
-end
-
-# Writes the exits of one edge: its free run, all of it reachable.
-function write_run!(e, ks::UnitRange{Int}, (k0, k1, e0, e1))
-    for k in ks
-        e[k] =
-            (k < k0 || k > k1) ? FREE_EMPTY : (k == k0 ? e0 : (k == k1 ? e1 : (0.0, 1.0)))
-    end
-    return nothing
-end
-
-# Box (u, v) by its parts: in four when its sides are of the same size (bottom-left,
-# bottom-right, top-left, top-right: each part after the ones left of it and below it),
-# and otherwise in two across its longer side (left then right, or bottom then top).
-function split_box!(left, bot, bs::BoxSweep, u::Int, v::Int)
-    su, sv = node_size(bs.tp, u), node_size(bs.tq, v)
-    if su == sv
-        box_step!(left, bot, bs, 2u, 2v)
-        box_step!(left, bot, bs, 2u + 1, 2v)
-        box_step!(left, bot, bs, 2u, 2v + 1)
-        box_step!(left, bot, bs, 2u + 1, 2v + 1)
-    elseif su > sv
-        box_step!(left, bot, bs, 2u, v)
-        box_step!(left, bot, bs, 2u + 1, v)
-    else
-        box_step!(left, bot, bs, u, 2v)
-        box_step!(left, bot, bs, u, 2v + 1)
-    end
-    return nothing
+# Whether the point a + t (b - a), at squared distance h from the vertex c, is within the
+# radius of c: by h, with the margin tol, and otherwise (or when h is NaN: virtual
+# points) by the free interval of c on the segment ab, as the cells compute it.
+function line_point_free((a, b, t), c, h::Float64, (r_sq, tol))::Bool
+    h <= r_sq - tol && return true
+    h > r_sq + tol && return false
+    xp_add!(:boundary_intervals)
+    return in_interval(t, free_interval(c, a, b, r_sq))
 end
 
 # decide_free_space(PointSpace(p, q), r_sq) by boxes; n, m > 1 and the ends checked.
-# Boxes of at most B x B cells are visited cell by cell. `trees` are the trees of p and
-# q, or the kind of tree to build (see tree_pair).
-function decide_free_space_blocks(p, q, r_sq::Float64, B::Int, trees = LazyBoxTree)::Bool
+# Boxes of at most `leaf` cells are visited cell by cell. `trees` are the trees of p and
+# q, or the kind of tree to build (see tree_pair). The end is reached when the top edge of
+# the last cell reaches its end (box_need).
+function decide_free_space_blocks(p, q, r_sq::Float64, leaf::Int, trees = LazyBoxTree)::Bool
     s = PointSpace(p, q)
     n, m = length(p), length(q)
     tp, tq = tree_pair(p, q, trees)
-    bs = BoxSweep(FreeSweep(s, r_sq), tp, tq, B)
-    left = Vector{Tuple{Float64,Float64}}(undef, m - 1)
-    decide_first_column!(left, s, r_sq)
-    bot = first_row_bottoms(s, n, r_sq)
-    box_step!(left, bot, bs, 1, 1)
-    return end_reached(left, 1:(m-1), bot[n-1])
+    r = sqrt(r_sq)
+    lp, lq = tree_lens(tp), tree_lens(tq)
+    state = search_state(m - 1, n - 1)
+    left, bot = state.left, state.bot
+    bs = BoxSweep(FreeSweep(s, r_sq), tp, tq, leaf, n, m, state, lp, lq, r)
+    kl = first_edges!(left, (p[1], q, lq), r, k -> free_p_on_q(s, 1, k, r_sq))
+    kb = first_edges!(bot, (q[1], p, lp), r, k -> free_q_on_p(s, 1, k, r_sq))
+    all = NEED_TOP | NEED_RIGHT | NEED_EITHER
+    root = Part(all, SCAN_NONE, SCAN_NONE, (0, 0), 1:kb, 1:kl)
+    box_exits!((left, bot), bs, (1, 1:(n-1)), (1, 1:(m-1)), root)
+    band = state.corner & NEED_RIGHT != 0 ? (1:(m-1)) : (1:0)
+    return end_reached(left, band, state.corner & NEED_TOP != 0 ? bot[n-1] : FREE_EMPTY)
 end
 
-# A ball containing the piece p[a:b]: around its middle vertex, of radius the longer of
-# the two arc lengths from it (lp: the prefix lengths of p).
-function piece_ball(p, lp, a::Int, b::Int)
-    m = (a + b + 1) >> 1
-    return p[m], max(lp[m] - lp[a], lp[b] - lp[m])
+# The state of the task, for a search with m1 segments of Q and n1 of P: all edges
+# FREE_EMPTY, and both exits of the last cell holding its reachable part until
+# box_exits! says otherwise.
+function search_state(m1::Int, n1::Int)::SearchState
+    w = get!(SearchState, task_local_storage(), SearchState)::SearchState
+    reused_edges!(w.left, m1)
+    reused_edges!(w.bot, n1)
+    w.corner = NEED_TOP | NEED_RIGHT
+    return w
 end
 
-# Whether every point of one ball is within r of every point of the other.
-function balls_within((cp, rp), (cq, rq), r::Float64)::Bool
-    s = r - (rp + rq)
-    return s >= 0.0 && fp_dist_sq(cp, cq) <= s * s
-end
+reused_edges!(e::Vector{NTuple{2,Float64}}, len::Int) = fill!(resize!(e, len), FREE_EMPTY)
 
-# A monotone walk from (1, 1) to (n, m) through pairs of vertices, by adaptive steps:
-# from (i, j) to (i', j') when the pieces p[i:i'] and q[j:j'] are within r of each other
-# (by their balls, piece_ball), the steps advancing both curves at proportional rates and growing on
-# success, shrinking on failure; at the smallest step, to the closest of the next
-# vertex pairs within r, as in greedy_vertex_walk. Such a walk gives d_F(P, Q) <= r;
-# false says nothing. lp and lq are the prefix lengths of the curves.
-function greedy_ball_walk(p, q, lp, lq, r::Float64)::Bool
-    xp_use(:ball_walk) || return false
-    n, m = length(p), length(q)
-    r_sq = r * r
-    # The margins cover the rounding of the arc lengths.
-    r_in = r * (1.0 - 1.0e-9) - 1.0e-11 * (lp[end] + lq[end])
-    i = j = 1
-    step = max(n, m)
-    while (i < n) || (j < m)
-        if step <= 1
-            i, j = vertex_step(p, q, i, j, r_sq)
-            i == 0 && return false
-            step = 2
-            continue
-        end
-        i2, j2 = ball_step_target(n, m, i, j, step)
-        if balls_within(piece_ball(p, lp, i, i2), piece_ball(q, lq, j, j2), r_in)
-            i, j = i2, j2
-            step = cld(3 * step, 2)
+# The reachable parts of the edges of the first column (c = p[1] against the segments of
+# x = q) or row (c = q[1], x = p), as decide_first_column! and first_row_bottoms find
+# them, written into e (all FREE_EMPTY on input): reachable from the start, and on to
+# the next edge only through its end. The runs of segments within r of c are skipped by
+# the balls of their pieces, as in free_run (lens: the prefix lengths of x); the free
+# intervals are computed only where that fails (`iv(k)`). Returns the last edge written
+# (the edges after it stay empty).
+function first_edges!(e, (c, x, lens), r::Float64, iv::F)::Int where {F}
+    k, kend = 1, length(e)
+    rs = scan_radii(lens, r)
+    step, h = 1, -1.0
+    while k <= kend
+        step = min(step, kend + 1 - k)
+        skip, hm = piece_skips((c, x, lens), (k, step), rs, (true, h))
+        if skip
+            fill!(view(e, k:(k+step-1)), (0.0, 1.0))
+            k, h, step = k + step, step == 1 ? hm : -1.0, 2step
+        elseif step > 1
+            step >>= 1
         else
-            step ÷= 2
+            e[k], h = side_interval((c, x, lens), k, (h, hm), r, iv)
+            e[k][2] == 1.0 || return k
+            k, step = k + 1, 2
         end
     end
-    return true
-end
-
-# The target of a step of `step` vertices from (i, j): on the curve that is not done,
-# or on both, at rates proportional to what remains of them.
-function ball_step_target(n::Int, m::Int, i::Int, j::Int, step::Int)
-    i == n && return n, min(j + step, m)
-    j == m && return min(i + step, n), m
-    return min(i + step, n), min(j + max(1, step * (m - j) ÷ (n - i)), m)
-end
-
-# The closest of the next vertex pairs from (i, j), if within the radius; (0, 0)
-# otherwise.
-function vertex_step(p, q, i::Int, j::Int, r_sq::Float64)
-    n, m = length(p), length(q)
-    d_both = (i < n && j < m) ? fp_dist_sq(p[i+1], q[j+1]) : Inf
-    d_p = i < n ? fp_dist_sq(p[i+1], q[j]) : Inf
-    d_q = j < m ? fp_dist_sq(p[i], q[j+1]) : Inf
-    d = min(d_both, d_p, d_q)
-    d <= r_sq || return 0, 0
-    d == d_both && return i + 1, j + 1
-    return d == d_p ? (i + 1, j) : (i, j + 1)
-end
-
-# The squared distance from x to the box of node v of t.
-function node_gap_sq(t::AbstractBoxTree, v::Int, x)::Float64
-    node_box!(t, v)
-    gap = 0.0
-    B = t.box
-    d = size(B, 1) >> 1
-    # In bounds: v is a node of t, and x has d coordinates.
-    @inbounds for c in 1:d
-        g = max(0.0, B[c, v] - x[c], x[c] - B[d+c, v])
-        gap += g * g
-    end
-    return gap
-end
-
-# Whether some point of the curve q (with tree t) is within the radius of x: a descent of
-# the tree, nearer child first, that skips the nodes whose box is farther than the radius
-# (with a margin), and decides on single segments by their free interval, as the sweep
-# does.
-function near_curve(x, q, t::PieceTree, r_sq::Float64, v::Int = 1)::Bool
-    rng = node_range(t, v)
-    isempty(rng) && return false
-    node_gap_sq(t, v, x) > r_sq * (1.0 + 1.0e-9) && return false
-    is_bottom(t, v) &&
-        return any(c -> !free_is_empty(free_interval(x, q[c], q[c+1], r_sq)), rng)
-    a, b = 2v, 2v + 1
-    node_gap_sq(t, b, x) < node_gap_sq(t, a, x) && ((a, b) = (b, a))
-    return near_curve(x, q, t, r_sq, a) || near_curve(x, q, t, r_sq, b)
-end
-
-# Whether vertex i of n is within the radius of the vertex of q at the same relative
-# position, or of one of its neighbors (a quick sufficient test for near_curve).
-function near_guess(x, q, i::Int, n::Int, r_sq::Float64)::Bool
-    m = length(q)
-    k = 1 + round(Int, (i - 1) * (m - 1) / (n - 1))
-    return any(t -> fp_dist_sq(x, q[t]) <= r_sq, max(1, k-1):min(m, k+1))
-end
-
-# Whether some vertex of p, among a few spread along it (at offsets growing by a factor
-# 1.5 from either end), has no point of q within the radius; then d_F(P, Q) > r.
-function far_vertex(p, q, tq::PieceTree, r_sq::Float64)::Bool
-    xp_use(:far_vertex) || return false
-    n = length(p)
-    step = 1
-    while step < n
-        for i in (1 + step, n - step)
-            (1 < i < n) &&
-                !near_guess(p[i], q, i, n, r_sq) &&
-                !near_curve(p[i], q, tq, r_sq) &&
-                return true
-        end
-        step = max(step + 1, (3 * step) ÷ 2)
-    end
-    return false
+    return kend
 end
