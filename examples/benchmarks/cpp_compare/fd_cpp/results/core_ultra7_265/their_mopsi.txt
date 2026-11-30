@@ -1,0 +1,4 @@
+their 1 mopsi bkn 464.097 ms (sum over the files of the mean of 5 runs)
+their 1 mopsi fd 333.019 ms (sum over the files of the mean of 5 runs)
+their 2 mopsi fd 336.359 ms (sum over the files of the mean of 5 runs)
+their 2 mopsi bkn 458.608 ms (sum over the files of the mean of 5 runs)

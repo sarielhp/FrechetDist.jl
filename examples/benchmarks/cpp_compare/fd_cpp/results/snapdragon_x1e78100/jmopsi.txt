@@ -1,0 +1,2 @@
+julia 1 mopsi 546.238 ms 47992 queries 24014 yes 0 differ from truth
+julia 2 mopsi 541.435 ms 47992 queries 24014 yes 0 differ from truth

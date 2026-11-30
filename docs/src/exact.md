@@ -3,9 +3,9 @@
 `frechet_c_compute_exact(P, Q)` returns the continuous Fréchet distance with no
 tolerance: the critical value of Alt and Godau that the distance equals, computed in
 floating point. On the benchmark of Conradi, van der Hoog and Rotenberg (400 pairs of
-real planar curves), it takes 6.2 s in total on one thread, against 71.6 s and 63.5 s
+real planar curves), it takes 6.1 s in total on one thread, against 74.3 s and 65.7 s
 for the two variants of their exact C++ code, and it is faster on all pairs but one.
-On traffic and video curves in ℝ^963 and ℝ^19200 it is 14 to 19 times faster than Fred
+On traffic and video curves in ℝ^963 and ℝ^19200 it is 16 to 18 times faster than Fred
 on one thread (see [High-dimensional curves: comparison with Fred](@ref)).
 
 ```julia
@@ -79,7 +79,7 @@ distances with a margin, and one square root per vertex.
 
 ## Results
 
-One thread (`julia -t 1`), AMD Ryzen 7 5700G, Julia 1.13.3.
+One thread (`julia -t 1`), AMD Ryzen 7 5700G, Julia 1.13.4, g++ 16.2.
 
 ### The frog benchmark
 
@@ -89,25 +89,26 @@ Fréchet distance with a frog* (SoCG 2026, [arXiv
 (GPS traces of people, pigeons, vehicles and ocean drifters, and the pairs of its OV
 set); the first 50 pairs of each. Their code computes the exact distance on integer
 coordinates (scaled by 10^5 to 10^7); its two variants are a sweep line and a Dijkstra
-search, run with a 60 s timeout per pair (`ruby examples/benchmarks/reproduce.rb exact`
-reruns it). Total seconds (FrechetDist: one timed run; frog: one run):
+search, run with a 60 s timeout per pair, built with `-O3 -march=native
+-fno-math-errno -ffp-contract=off` (`ruby examples/benchmarks/reproduce.rb exact` reruns
+it). Total seconds (FrechetDist: one timed run; frog: one run):
 
 | Set | pairs | `frechet_c_compute_exact` | on the tables | frog sweep | frog Dijkstra |
 |:--|--:|--:|--:|--:|--:|
-| geolife | 50 | 1.16 | 4.78 | 9.26 | 9.56 |
-| pigeons | 50 | 3.82 | 15.57 | 20.01 | 19.88 |
-| athens | 50 | 0.28 | 0.99 | 6.66 | 7.83 |
-| ov | 50 | 0.38 | 0.41 | 29.05 | 19.30 |
-| chicago | 50 | 0.03 | 0.06 | 0.67 | 0.63 |
-| drifter | 50 | 0.49 | 1.87 | 5.53 | 5.79 |
-| unid | 50 | 0.00 | 0.48 | 0.44 | 0.44 |
+| geolife | 50 | 1.11 | 4.71 | 9.51 | 9.88 |
+| pigeons | 50 | 3.85 | 15.92 | 20.62 | 20.51 |
+| athens | 50 | 0.25 | 0.90 | 6.92 | 8.16 |
+| ov | 50 | 0.41 | 0.42 | 30.37 | 19.98 |
+| chicago | 50 | 0.01 | 0.05 | 0.69 | 0.67 |
+| drifter | 50 | 0.42 | 1.66 | 5.70 | 5.99 |
+| unid | 50 | 0.00 | 0.42 | 0.45 | 0.45 |
 | berlin | 50 | 0.00 | 0.00 | 0.01 | 0.01 |
-| **total** | 400 | **6.17** | 24.16 | 71.62 | 63.45 |
+| **total** | 400 | **6.06** | 24.08 | 74.28 | 65.66 |
 
 - `frechet_c_compute_exact` is faster than the frog sweep on every pair, and than the
   frog Dijkstra search on all but one (a Berlin pair, both well under a millisecond).
-  On the largest pair (pigeons, 47,871 × 23,450 vertices) it takes 0.15 s, against
-  0.40 s and 0.43 s.
+  On the largest pair (pigeons, 47,871 × 23,450 vertices) it takes 0.16 s, against
+  0.42 s and 0.44 s.
 - "On the tables" is `method = :tables`: the search of the critical values on the
   tables, without the bisection that narrows the interval first. It gives the same
   values, bit for bit.
@@ -132,7 +133,7 @@ distance is exactly 1.
 On high-dimensional curves the tables are the way: the bisection costs a decision on
 the curves per step, O((n + m) d), against O(1) per sampled value. On the traffic,
 video curves in ℝ^963 and ℝ^19200 of [High-dimensional curves: comparison with
-Fred](@ref), the exact distance is 14 to 19 times faster than Fred on one thread, and
+Fred](@ref), the exact distance is 16 to 18 times faster than Fred on one thread, and
 Fred returns a value that is too low for 5 of the 55 pairs. In a
 Hilbert space known through squared distances, the tables are computed from the
 cached distances (see [Curves in Hilbert spaces](@ref)).

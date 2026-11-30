@@ -15,7 +15,7 @@ const SAMPLE = joinpath(ROOT, "examples/benchmarks/cpp_compare/sample40.txt")
 
 struct QueryFile
     name::String
-    l::Int        # the query distance is d (1 + 10^l) (plus) or d (1 - 10^l) (minus)
+    l::Int        # the query distance is d (1 + 2^l) (plus) or d (1 - 2^l) (minus)
     plus::Bool
     queries::Vector{Tuple{Int,Int,Float64}}  # curve indices and distance
     nm::Int       # the sum of the free-space sizes (n - 1)(m - 1) of its queries

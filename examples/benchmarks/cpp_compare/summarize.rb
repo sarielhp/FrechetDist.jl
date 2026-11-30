@@ -4,7 +4,7 @@
 # Summarizes the outputs of run.rb (output/cpp_compare/): total decision time per dataset
 # for each program, broken down by the query offset l of the file names
 # (<set>_query_decider_<k>_<l>_<plus|minus>.txt: the query distance is the Fréchet
-# distance times 1 + 10^l (plus) or 1 - 10^l (minus)), and every query on which the two
+# distance times 1 + 2^l (plus) or 1 - 2^l (minus)), and every query on which the two
 # programs disagree.
 #
 #   ruby examples/benchmarks/cpp_compare/summarize.rb [fd_tag eps]
@@ -13,7 +13,7 @@
 #
 # With a tag, the FrechetDist outputs of that run (TAG of run.rb) are compared with the
 # untagged C++ outputs. With eps > 0 a disagreement is allowed in the files whose query
-# distance is within a factor 1 +- eps of the distance (10^l <= eps), and counted
+# distance is within a factor 1 +- eps of the distance (2^l <= eps), and counted
 # separately; any other disagreement is an error.
 
 OUT = File.expand_path(ENV.fetch('OUT', File.expand_path('../../../output/cpp_compare', __dir__)))
@@ -78,7 +78,7 @@ def print_disagreements(set, cpp_log)
   abort "#{set}: answer files have different queries" unless same
   files = answer_files(cpp_log)
   bad = a.each_index.reject { |k| a[k][3] == b[k][3] }
-  allowed, wrong = bad.partition { |k| EPS.positive? && 10.0**offset(files[k]) <= EPS * (1 + 1e-9) }
+  allowed, wrong = bad.partition { |k| EPS.positive? && 2.0**offset(files[k]) <= EPS * (1 + 1e-9) }
   note = EPS.positive? ? " (#{allowed.size} within the tolerance, #{wrong.size} outside it)" : ''
   puts "  disagreements: #{bad.size} of #{a.size}#{note}"
   allowed.map { |k| "#{sign(files[k])} l=#{offset(files[k])}" }.tally.sort.each do |key, n|

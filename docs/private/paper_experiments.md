@@ -58,7 +58,7 @@ evaluated against n·m. A falling fraction shows that the box search does more t
 save a constant factor.
 
 ### 3. Hardness against the distance to the threshold
-Time and work against l (the query distance is d·(1 ± 10^l)), "yes" and "no"
+Time and work against l (the query distance is d·(1 ± 2^l)), "yes" and "no"
 separately. The BKN files already carry l, so this is a breakdown of experiments 1
 and 2.
 
@@ -293,7 +293,10 @@ Consequences:
 - A C++ port is worth doing only once the counts are below BKN's.
 - Otherwise the paper is about something else (the exact distance, Hilbert spaces).
 
-## Results: fewer operations than the C++ decider, and faster (2026-11-29)
+## Results: fewer operations than the C++ decider, and faster (2026-11-29; superseded)
+
+Superseded by the OV fix (below): with 64-cell leaves the decider computes more free
+intervals than BKN, so "fewer operations" is no longer true and is not claimed anywhere.
 
 After the changes below (not committed yet), on the same 4,000 queries per dataset
 (every 10th file of the sample). Counts: FrechetDist counters; C++: their code with
@@ -367,6 +370,168 @@ where the answer is a rounding tie (disagreements 25 → 65: box search 5 → 29
 decision 20 → 36), and at one r = d(1 + 1e-12), where the box search now agrees with the
 full decision (true, as r > d).
 
+## Results: the decider ported to C++, in one program with theirs (2026-11-29)
+
+`examples/benchmarks/cpp_compare/fd_cpp`: frechet_c_decide_exact in C++ (the same
+arithmetic: std::fma where the compiled Julia code fuses, -ffp-contract=off elsewhere),
+linked with their unchanged sources, the same curves (their parser), queries and flags
+(-fno-math-errno -flto, with -O3 -march=native or -O2). Same answers as their decider on
+all 897,000 queries; the port's per-query boxes, free intervals and distances equal the
+Julia counters on all but 6 geolife queries, where the plain Julia code takes the port's
+path box by box (with xp_on the Julia compiler fuses differently there; same answers).
+Their decider times the same inside this program as in bkn_pass (within 1%).
+
+Whole passes on the 4,000-query sample, 10 alternating rounds, medians (the port wins
+all 60 pairs):
+
+| Dataset | BKN -O3 | port -O3 | ratio | BKN -O2 | port -O2 | ratio | Julia FD |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| sigspatial | 8.30 ms | 4.38 ms | 1.89 | 8.91 ms | 4.64 ms | 1.92 | 5.3 ms |
+| characters | 4.45 ms | 3.75 ms | 1.19 | 4.86 ms | 3.92 ms | 1.24 | 4.4 ms |
+| geolife | 44.0 ms | 26.9 ms | 1.64 | 46.5 ms | 29.2 ms | 1.59 | 29.6 ms |
+
+Their deciderComparisonExp protocol on all files (-O3; 5 runs, the queries read again
+each run, mean per file, summed): sigspatial 681 / 481 ms (1.42), characters 904 / 692
+ms (1.31), geolife 3,579 / 2,367 ms (1.51; four programs by k, the port faster in each).
+
+### Held-out data: Porto taxi (2026-11-29)
+
+Both codes frozen first (1fe8ace and the port's files, hashes recorded; the binaries
+copied and used as built). Data: the ECML/PKDD 2015 Porto taxi trips (UCI), complete
+trips of at least 10 distinct points, 16,384 of the 1,640,640 by a seeded reservoir
+sample, projected to meters around Porto. Queries: their create_benchmark_decider,
+unchanged (1000 random π; σ at rank 2^k … 2^(k+1)−1 by Fréchet distance to π, k = 1 …
+14; d* by their calcDistance, absolute ε 1e-10 m). Per pair, d* = (plus + minus)/2 of its
+l = −1 lines, and the threshold d*(1 + δ) or d*(1 − δ) by a seeded fair coin, δ = 2^−10,
+2^−14, 2^−18, 2^−22: 56 files of 1000 queries, 28,036 yes. The answer of every query is
+known from its coin: the port, their decider and Julia FrechetDist give it on all 56,000.
+
+| | BKN | port | ratio |
+|---|--:|--:|--:|
+| whole passes, -O3, 10 rounds, medians (port wins 10/10) | 157.2 ms | 94.7 ms | 1.66 |
+| whole passes, -O2, 10 rounds, medians (port wins 10/10) | 166.7 ms | 102.8 ms | 1.62 |
+| their protocol, -O3, 2 rounds | 171.1–171.7 ms | 104.5–105.1 ms | 1.64 |
+
+By δ (-O3, whole passes, median of 3): 2^−10 1.61, 2^−14 1.60, 2^−18 1.68, 2^−22 1.72 —
+the closer to d*, the larger the lead. Julia FrechetDist (frozen src, same passes):
+107.6–109.9 ms, 1.44× faster than their C++ at -O3.
+
+### Held-out data: Mopsi routes 2014 (2026-11-29)
+
+The same protocol, same frozen binaries. Data: the Mopsi routes 2014 (University of
+Eastern Finland; walking, cycling, skiing, driving, …, mostly around Joensuu, some on
+other continents), the 6,730 of 6,779 routes with at least 10 distinct points (median
+451 points, mean 1,068, up to 28,636), projected around Joensuu, **in kilometers**:
+their calcDistance bisects until max − min < 1e-10 (absolute), which never happens once
+the distance exceeds 2^19 = 524,288 (a double's ulp is then above 1e-10), so in meters
+the generator loops forever on the routes of other continents. In kilometers their
+generator, unchanged, takes 2–4 s per π. 1000 π, k = 1 … 12; two pairs at distance 0
+(the same route twice) dropped: 48 files, 47,992 queries, 24,014 yes. All three deciders
+give the known answer of every query.
+
+| | BKN | port | ratio |
+|---|--:|--:|--:|
+| whole passes, -O3, 10 rounds, medians (port wins 10/10) | 604.6 ms | 440.2 ms | 1.37 |
+| whole passes, -O2, 10 rounds, medians (port wins 10/10) | 642.4 ms | 471.6 ms | 1.36 |
+| their protocol, -O3, 2 rounds | 644.0–645.8 ms | 477.1–477.3 ms | 1.35 |
+
+By δ (-O3, median of 3): 2^−10 1.36, 2^−14 1.35, 2^−18 1.37, 2^−22 1.41. Julia
+FrechetDist: 478.7–481.1 ms, 1.26× faster than their C++ at -O3.
+
+The lead is smaller on long curves (Mopsi, median 451 points: 1.37) than on short ones
+(Porto, median 43: 1.66). The port wins on both held-out sets in every round, and its
+lead grows as the threshold nears d*.
+
+### Three machines (2026-11-29)
+
+The frozen bundle (the sources hash-checked on arrival; `run.sh` of the bundle builds,
+checks and times) on two more machines, with the same steps as above: whole passes
+alternating (10 rounds, Mopsi 6; 30 runs per file, the minimum), their protocol (2
+rounds), Julia 1.13.4 (`-t 1`).
+
+- desktop: AMD Ryzen 7 5700G (Zen 3), g++ 16.2, Linux.
+- Snapdragon laptop: Snapdragon X Elite X1E78100 (12 Oryon cores, ARM64), g++ 16.2, Linux under
+  WSL2 (Kali), Julia linux-aarch64; Windows "Balanced" power plan, on AC.
+- Core Ultra desktop: Intel Core Ultra 7 265 (Arrow Lake), g++ 13.3, Ubuntu 24.04; every timed
+  program pinned to performance core 2 (taskset; the 265 has 8 P- and 12 E-cores).
+
+Every answer right on every machine: the samples agree with their decider, the
+held-out queries with their known answers (BKN, port and Julia). The port wins every
+one of the 284 alternating pairs (100 desktop, 92 each laptop and Core Ultra). BKN / port at -O3 (medians; -O2 within 0.06):
+
+| Set | desktop | laptop (ARM) | Core Ultra |
+|---|--:|--:|--:|
+| sigspatial (sample) | 1.89 | 2.06 | 1.78 |
+| characters (sample) | 1.19 | 1.32 | 1.19 |
+| geolife (sample) | 1.64 | 1.81 | 1.54 |
+| Porto (held-out) | 1.66 | 1.79 | 1.60 |
+| Mopsi (held-out) | 1.37 | 1.45 | 1.32 |
+| Porto, their protocol | 1.64 | 1.76 | 1.66 |
+| Mopsi, their protocol | 1.35 | 1.41 | 1.32 |
+
+BKN (-O3) / Julia FrechetDist:
+
+| Set | desktop | laptop (ARM) | Core Ultra |
+|---|--:|--:|--:|
+| sigspatial (sample) | 1.57 | 1.73 | 1.66 |
+| characters (sample) | 1.01 | 1.09 | 1.05 |
+| geolife (sample) | 1.49 | 1.55 | 1.42 |
+| Porto (held-out) | 1.43 | 1.47 | 1.44 |
+| Mopsi (held-out) | 1.26 | 1.28 | 1.19 |
+
+Times (ms, -O3, BKN / port / Julia): laptop sigspatial 11.15 / 5.42 / 6.44, characters
+5.94 / 4.51 / 5.45, geolife 52.6 / 29.0 / 33.9, Porto 204.7 / 114.4 / 138.9, Mopsi 729 /
+503 / 568; Core Ultra 6.48 / 3.63 / 3.90, 3.63 / 3.05 / 3.47, 28.1 / 18.2 / 19.9, 125.6 / 78.6
+/ 87.0, 401 / 304 / 338. By δ on Porto the lead grows as the threshold nears d* on both
+(laptop 1.74 → 1.86, Core Ultra 1.55 → 1.65 from 2^−10 to 2^−22).
+
+The ordering (sigspatial > geolife ≈ Porto > Mopsi > characters) is the same on all
+three; ARM favours the port most. Julia beats their C++ everywhere, characters by 1–9%.
+Not covered: a native Windows build (clang or MSVC); Julia has no Windows ARM64 build.
+
+### The benchmark of Conradi, van der Hoog and Rotenberg as decider queries (2026-11-29)
+
+Their eight sets (arXiv 2512.07728, SoCG 2026; prepared by examples/benchmarks/frog/
+prep.rb): 200 random pairs each (OV: 110 pairs), 1,510 in all. Per pair d* = BKN's
+calcDistance (raw/frog/results200/<set>.bkn.txt), within 1.6e-8 relative of the exact
+distance on every pair (unid the worst); per set and δ = 2^−10, 2^−14, 2^−18, 2^−22 one
+file whose thresholds are d*(1 ± δ) by a seeded coin: 6,040 queries, every one with a
+known answer. The frozen binaries and Julia; whole passes (30 runs per file, min),
+10 alternating rounds, medians. All answers right on all three machines (BKN, port and
+Julia).
+
+BKN / port, -O3 (-O2 in parentheses when it differs by more than 0.05):
+
+| Set | desktop (AMD) | laptop (ARM) | Core Ultra (Intel) |
+|---|--:|--:|--:|
+| drifter | 2.54 | 2.59 | 2.19 (2.12) |
+| pigeons | 1.89 (1.82) | 1.86 | 1.68 (1.57) |
+| chicago | 1.50 | 1.62 (1.56) | 1.40 (1.34) |
+| unid | 1.21 | 1.36 | 1.11 |
+| berlin | 1.22 (1.12) | 1.33 (1.44) | 1.18 |
+| geolife | 1.18 | 1.17 | 1.08 |
+| athens | 1.11 | 1.22 | 1.05 |
+| OV (synthetic) | 1.08 (**0.92**) | 1.39 (1.26) | 1.15 (**0.89**) |
+
+The port wins every set at -O3 on every machine, and at -O2 everywhere except OV on
+x86-64, where it loses every round (0.92 desktop, 0.89 Core Ultra). Cause (callgrind, desktop):
+plain -O2 on x86-64 has no FMA instruction, so the port's std::fma (kept to match the
+Julia code bit for bit) becomes a libm call; free_interval costs 486 M instructions per
+OV pass at -O2 against 119 M at -O3, and OV spends most of its time there. On ARM, FMA
+is in the base instruction set and -O2 wins OV too. Berlin and unid are 25–200 ns per
+query (the end-point tests settle them).
+
+BKN (-O3) / Julia FrechetDist: desktop drifter 2.39, pigeons 1.66, chicago 1.29, geolife
+1.05, unid 1.05, athens 1.01, OV 0.91, berlin 0.80; laptop 2.31, 1.72, 1.29, 1.09, 0.99,
+1.04, 0.90, 0.76; Core Ultra 1.97, 1.44, 1.23, 0.90, 1.18, 0.91, 0.95, 0.92. On this benchmark
+the Julia code is faster on drifter, pigeons and chicago, about even on geolife, athens
+and unid, and slower on OV and berlin (berlin: Julia's per-call overhead at ~50 ns per
+query).
+
+Core Ultra ran under a load of 5.4–7.1 from niced (+19) jobs of the user (no load check, every
+program pinned to performance core 2); its medians match within 2% the 3 rounds it ran
+earlier at load below 1, and the rounds vary by at most 5% (one BKN outlier on pigeons).
+
 ## Status
 
 | # | Experiment | Status |
@@ -376,5 +541,35 @@ full decision (true, as r > d).
 | 3 | Hardness | done: by l and by answer (yes/no); plots to do |
 | 1b | Against BKN, query by query | done: the gap was a compiler flag (above) |
 | 1c | Rerun every C++ comparison with result-neutral flags | decider done; distance, exact to do |
-| 1d | Operation counts against BKN | done: fewer operations and faster on all three, against both `-O2` and `-O3 -march=native` C++ (2026-11-29) |
+| 1d | Operation counts against BKN | done (superseded by the OV fix: fewer distances and boxes, more free intervals; no fewer-operations claim): before the fix, fewer operations and faster on all three, against both `-O2` and `-O3 -march=native` C++ (2026-11-29) |
+| 1e | The decider ported to C++, one program with theirs | done: 1.2–1.9× on the sample, 1.3–1.5× in their protocol; held-out Porto 1.6–1.8× and Mopsi 1.3–1.45×, all answers right, on AMD, ARM and Intel; Conradi et al. benchmark: port wins all sets at -O3, loses OV at -O2 on x86-64 (no FMA) (2026-11-29) |
 | 4–12 | | not started |
+
+## The OV fix and the rerun (2026-11-29)
+
+1fe8ace swept leaves of at most 6 cells (`SWEEP_CELLS`); OV then visits 2.44 M boxes
+instead of 0.31 M and took 1.8 times longer (in both the Julia code and the port). Back
+at 64 cells (`SWEEP_CELLS = 64`, `LEAF = 64` in the port); on random files of the other
+sets the change was −4% to +11%. Everything of the comparison was rerun on the three
+machines with the fix (`examples/benchmarks/cpp_compare/fd_cpp/results/`; the frozen-code
+results in `archive/fd_cpp_results/1fe8ace_before_ov_fix/` (local, not tracked)): all answers right (all 897,000 of BKN, and the
+known ones), the port's counters equal Julia's on the 12,000 sample queries.
+
+- Julia against BKN: 1.2–2.5× on 8 of 13 sets, about even on 4 (characters, Conradi's
+  geolife, athens, UniD 0.92–1.23), slower on Berlin (0.77–0.96; tens of ns per query).
+  OV 1.61–1.82 (was 0.90–0.94). Conradi Julia: 3 rounds; the Snapdragon's first two
+  UniD rounds were 0.48 and 0.19 ms, the third 0.18. Port 1.09–2.67 on all; at `-O2` the x86-64 OV loss is gone.
+- BKN's protocol on all 897 files (Ryzen): port 1.44, 1.27, 1.56 (frozen 1.42, 1.31,
+  1.51). The 40-file sample, one round: port 1.63, 1.37, 1.75; Julia 1.43, 1.20, 1.57.
+- Distance (frog benchmark, fair flags): bisection 1.06 s against BKN 1.45 s (OV 0.91
+  against 1.27; was 1.70). Exact: 11–12× faster than the frog code.
+- **Operations:** with 64-cell leaves the port computes 1.8–2.7× as many free intervals
+  as BKN (117,779 / 111,905 / 918,608 against 65,551 / 41,335 / 407,223), 0.5–0.8 of
+  the distances (callgrind count of `count_ops.rb`: 499,562 / 459,070 / 2,159,729
+  against 952,357 / 598,893 / 3,908,006) and fewer boxes. The "fewer operations" of
+  the section above held for the 6-cell leaves only; with 64 it is fewer distances and
+  boxes, more free intervals (cell-by-cell sweeps), and about as fast or faster.
+- **No held-out claim (decided 2026-11-30).** The fix came after the Porto and Mopsi
+  results were seen, so they are no longer held out, and the claim was dropped from the
+  docs and the paper altogether: Porto and Mopsi are two more sets. The 1fe8ace results
+  are kept as `archive/fd_cpp_results/1fe8ace_before_ov_fix/` (local, not tracked) (`heldout/` is now `queries/`).

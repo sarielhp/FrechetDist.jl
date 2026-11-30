@@ -33,18 +33,23 @@ diagrams and animated morphings.
 - **Continuous Fréchet distance:** exact (no tolerance), to a chosen tolerance with
   the matching and a certified lower bound, approximate within any factor, and the exact
   decision procedure (is the distance at most r?).
-- **Faster than the C++ codes.** The decision procedure takes 0.3 to 0.55 times the
-  time of the C++ decider of Bringmann, Künnemann and Nusser on their benchmark; the
-  distance by bisection is 8 times faster than their code and 27 times faster than
-  CGAL at the same precision, and the exact distance 10 to 12 times faster than the
-  exact code of Conradi, van der Hoog and Rotenberg, on their benchmark of real curves.
+- **As fast as the C++ codes or faster, except on tiny curves.** Against the C++
+  decider of Bringmann, Künnemann and Nusser (BKN), the fastest published one, built
+  with the same optimization flags, on 13 sets of real curves and three machines (see
+  below): the decision procedure is 1.2 to 2.5 times as fast on 8 sets, about as fast
+  on 4, and slower on Berlin (by 4 to 30%), whose tiny curves are decided in tens of
+  nanoseconds each, where the cost of a Julia call dominates. Its port to C++ is faster
+  than BKN on all 13, by 1.1 to 2.7 times. The exact distance is 11 to 12 times faster
+  than the exact code of Conradi, van der Hoog and Rotenberg; the distance by bisection
+  is about as fast as BKN's, faster on OV, pigeons and drifter and slower on the tiny
+  curves of UniD (microseconds per pair), and significantly faster than CGAL.
 - **Curves in Hilbert spaces:** the decision procedure, the bisection and the exact
   distance also take curves known only through the distances between their vertices,
   such as curves in the feature space of a kernel, with every distance computed once
   and cached.
 - **High-dimensional curves, fast and exact.** On real data in ℝ^963 (freeway traffic)
-  and ℝ^19200 (video), the exact distance of all pairs of each set takes 0.63 s and
-  0.65 s on 16 threads: 75 and 156 times faster than
+  and ℝ^19200 (video), the exact distance of all pairs of each set takes 0.64 s and
+  0.65 s on 16 threads: 81 and 158 times faster than
   [Fred](https://pypi.org/project/Fred-Frechet/), which also returns distances up to
   1.3% too low for 5 of the 55 pairs.
 - **Any dimension:** static points for low dimensions, `Vector` points (compiled once
@@ -56,6 +61,26 @@ diagrams and animated morphings.
   palettes and hierarchies of simplifications.
 - **Morphings:** the matchings that realize the distances, which can be monotonized,
   composed, sampled in time and animated.
+
+## Against the C++ decider
+
+![Speedup over the C++ decider of BKN, per set and machine](docs/src/assets/decider_speedup.svg)
+
+The speedup of the decision procedure over BKN's C++ decider
+(`FrechetLight::lessThanWithFilters`, both at `-O3 -march=native -fno-math-errno`), as
+BKN's time over the other's; the grey band is within 10%. Two of the Conradi sets,
+Berlin and UniD, whose 800 queries take under 0.2 ms in all, are too short to time this
+way and are left out. Left: the decider ported to C++, line by line, and built into one
+program with BKN's. Right: the Julia package. The sets: a sample of BKN's own benchmark
+(4,000 queries per dataset); Porto taxi trips and Mopsi routes (56,000 and 47,992
+queries), with pairs drawn by BKN's own generator and query distances d(1 ± δ) whose
+answers are known; and the eight
+sets of the benchmark of Conradi, van der Hoog and Rotenberg (6,040 queries). Every
+answer of both codes is right. The setup, the port, the drivers, the raw results of the
+three machines (AMD Ryzen 7 5700G, Qualcomm Snapdragon X Elite, Intel Core Ultra 7 265)
+and the tables are in
+[`examples/benchmarks/cpp_compare/fd_cpp/`](examples/benchmarks/cpp_compare/fd_cpp/);
+the C++ port is not part of the package.
 
 ## Documentation
 

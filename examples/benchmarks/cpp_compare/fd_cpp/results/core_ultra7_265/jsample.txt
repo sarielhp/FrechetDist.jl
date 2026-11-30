@@ -1,0 +1,9 @@
+julia 1 sigspatial 3.893 ms 4000 queries 2000 yes
+julia 1 characters 3.553 ms 4000 queries 2000 yes
+julia 1 geolife 20.102 ms 4000 queries 2047 yes
+julia 2 sigspatial 3.839 ms 4000 queries 2000 yes
+julia 2 characters 3.507 ms 4000 queries 2000 yes
+julia 2 geolife 20.166 ms 4000 queries 2047 yes
+julia 3 sigspatial 3.758 ms 4000 queries 2000 yes
+julia 3 characters 3.538 ms 4000 queries 2000 yes
+julia 3 geolife 20.628 ms 4000 queries 2047 yes

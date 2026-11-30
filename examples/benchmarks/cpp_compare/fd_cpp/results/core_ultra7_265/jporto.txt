@@ -1,0 +1,2 @@
+julia 1 porto 82.024 ms 56000 queries 28036 yes 0 differ from truth
+julia 2 porto 83.533 ms 56000 queries 28036 yes 0 differ from truth

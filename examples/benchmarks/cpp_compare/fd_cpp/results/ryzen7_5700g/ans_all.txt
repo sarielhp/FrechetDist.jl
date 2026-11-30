@@ -1,0 +1,13 @@
+sigspatial: 4000 queries, 0 differ from their decider
+characters: 4000 queries, 0 differ from their decider
+geolife: 4000 queries, 0 differ from their decider
+porto: 0 of 56000 answers differ from the known ones
+mopsi: 0 of 47992 answers differ from the known ones
+geolife: 0 of 800 answers differ from the known ones
+pigeons: 0 of 800 answers differ from the known ones
+athens: 0 of 800 answers differ from the known ones
+ov: 0 of 440 answers differ from the known ones
+chicago: 0 of 800 answers differ from the known ones
+drifter: 0 of 800 answers differ from the known ones
+unid: 0 of 800 answers differ from the known ones
+berlin: 0 of 800 answers differ from the known ones

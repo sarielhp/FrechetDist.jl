@@ -11,7 +11,7 @@ FrechetDist computes the Fréchet distance between curves in low dimensions (the
 plane, 3D) and in high dimensions (thousands of coordinates). Approximating the
 distance is very fast, and `frechet_c_compute_bisect` gets it to any chosen precision.
 The exact distance, `frechet_c_compute_exact`, takes quadratic time and memory in the
-number of vertices; on high-dimensional curves it is 75 to 156 times faster than Fred on
+number of vertices; on high-dimensional curves it is 81 to 158 times faster than Fred on
 all threads (see [High-dimensional curves: comparison with Fred](@ref)).
 
 Use these two instead of the older `frechet_c_compute` (a relative tolerance, 10⁻⁵ by

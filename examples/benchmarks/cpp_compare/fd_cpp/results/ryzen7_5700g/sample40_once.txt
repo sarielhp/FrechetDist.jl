@@ -1,0 +1,4 @@
+# one round (not alternated), all 40 files per dataset of ../../../sample40.txt, -O3, Julia by pass.jl
+sigspatial bkn 39.8644 ms 40000 queries 23000 yes | port 24.4525 ms | julia 27.833 ms
+characters bkn 59.1026 ms 40000 queries 21000 yes | port 43.1309 ms | julia 49.170 ms
+geolife bkn 280.435 ms 40000 queries 23094 yes | port 160.559 ms | julia 178.828 ms

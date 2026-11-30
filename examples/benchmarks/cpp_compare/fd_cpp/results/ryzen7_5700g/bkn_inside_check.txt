@@ -1,0 +1,9 @@
+sigspatial standalone: 8.24955 ms 4000 queries 2000 yes | in fd_bench: 8.2733 ms 4000 queries 2000 yes
+characters standalone: 4.4634 ms 4000 queries 2000 yes | in fd_bench: 4.48735 ms 4000 queries 2000 yes
+geolife standalone: 43.7376 ms 4000 queries 2047 yes | in fd_bench: 44.2761 ms 4000 queries 2047 yes
+sigspatial standalone: 8.33678 ms 4000 queries 2000 yes | in fd_bench: 8.38749 ms 4000 queries 2000 yes
+characters standalone: 4.45718 ms 4000 queries 2000 yes | in fd_bench: 4.47444 ms 4000 queries 2000 yes
+geolife standalone: 43.4545 ms 4000 queries 2047 yes | in fd_bench: 43.8542 ms 4000 queries 2047 yes
+sigspatial standalone: 8.34796 ms 4000 queries 2000 yes | in fd_bench: 8.31939 ms 4000 queries 2000 yes
+characters standalone: 4.481 ms 4000 queries 2000 yes | in fd_bench: 4.39237 ms 4000 queries 2000 yes
+geolife standalone: 43.4741 ms 4000 queries 2047 yes | in fd_bench: 43.8701 ms 4000 queries 2047 yes

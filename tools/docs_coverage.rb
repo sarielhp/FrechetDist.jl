@@ -9,7 +9,8 @@
 # Usage: ruby tools/docs_coverage.rb
 ROOT = File.expand_path('..', __dir__)
 # Directories of data files, named in the manual as a whole.
-DIRECTORIES = ['examples/benchmarks/frog/pairs/'].freeze
+DIRECTORIES = ['examples/benchmarks/frog/pairs/', 'examples/benchmarks/cpp_compare/fd_cpp/queries/pairs/',
+               'examples/benchmarks/cpp_compare/fd_cpp/results/'].freeze
 # Private notes, kept in the repository but not named or linked in the manual.
 PRIVATE = ['docs/private/'].freeze
 

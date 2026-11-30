@@ -9,11 +9,11 @@ curves in three datasets. The scripts are in `example_higher/` of the repository
 **In short:**
 
 - **Faster.** On one thread, FrechetDist's exact algorithm takes 3.3 s for 45 traffic
-  pairs (Fred: 47.3 s) and 5.5 s for 10 video pairs (Fred: 101.6 s): 14 and 19 times
-  faster than Fred. On all 16 hardware threads of the machine it takes 0.63 s and
-  0.65 s: **75 and 156 times faster than Fred**. On the hydraulic curves in ℝ^6000,
+  pairs (Fred: 52.1 s) and 5.7 s for 10 video pairs (Fred: 102.7 s): 16 and 18 times
+  faster than Fred. On all 16 hardware threads of the machine it takes 0.64 s and
+  0.65 s: **81 and 158 times faster than Fred**. On the hydraulic curves in ℝ^6000,
   `frechet_c_compute` computes all 15 distances of the full curves (2205 vertices) in
-  220 s, where the paper they come from reports hours.
+  227 s, where the paper they come from reports hours.
 - **Correct where Fred is not.** Fred returns a distance that is too low for 5 of the
   55 traffic and video pairs, by up to 1.3%, although it was asked for 10⁻⁹ relative
   accuracy. No matching of the two curves achieves the distance it returns.
@@ -21,7 +21,7 @@ curves in three datasets. The scripts are in `example_higher/` of the repository
 - **Exact.** `frechet_c_compute_exact` has no tolerance: it returns the exact distance
   (a critical value of Alt and Godau, computed in floating point). `frechet_c_compute`
   returns the leash of an actual matching, with a certified lower bound, to a chosen
-  tolerance; at the default 10⁻⁵ it takes 3.1 s and 4.0 s for the traffic and video
+  tolerance; at the default 10⁻⁵ it takes 3.2 s and 4.1 s for the traffic and video
   pairs, 9 and 13 times faster than Fred at the same tolerance.
 
 ## The datasets
@@ -46,8 +46,8 @@ curves in three datasets. The scripts are in `example_higher/` of the repository
   Sampling Algorithms for Clustering of High-Dimensional Polygonal
   Curves*](https://arxiv.org/abs/1907.06969) (NeurIPS 2019), who report "roughly
   three hours" for a sequential implementation of Alt and Godau's algorithm. Fred
-  is compared on their first 50, 100 and 200 vertices, where it takes 1.5, 5.9 and
-  25.9 s for the 15 pairs: its time grows quickly with the length.
+  is compared on their first 50, 100 and 200 vertices, where it takes 1.5, 6.2 and
+  25.8 s for the 15 pairs: its time grows quickly with the length.
 
 ## What is compared
 
@@ -91,7 +91,7 @@ Alt–Godau decision procedure, stopping when its bounds are within
 
 ## Results
 
-AMD Ryzen 7 5700G (8 cores, 16 hardware threads), 62 GB, Julia 1.13.3, Python 3.14.10,
+AMD Ryzen 7 5700G (8 cores, 16 hardware threads), 62 GB, Julia 1.13.4, Python 3.14.10,
 Fred 1.14.5. Times are for all pairs of a set, excluding compilation. "Wrong" counts the
 pairs more than 10⁻⁸ relative away from the exact distance. `ruby
 examples/benchmarks/reproduce.rb fred hydraulic` reruns everything (about 15 minutes).
@@ -100,10 +100,10 @@ examples/benchmarks/reproduce.rb fred hydraulic` reruns everything (about 15 min
 
 | Set | Fred | `frechet_c_compute` | exact, 1 thread | exact, 16 threads | Speed-up over Fred (exact, 1 / 16 threads) |
 |---|---:|---:|---:|---:|---:|
-| Traffic, ℝ^963, 45 pairs | 47.3 s | 8.2 s | 3.3 s | 0.63 s | 14× / 75× |
-| Video, ℝ^19200, 10 pairs | 101.6 s | 6.5 s | 5.5 s | 0.65 s | 19× / 156× |
-| Hydraulic, ℝ^6000, 200 vertices, 15 pairs | 25.9 s | 1.5 s | 8.7 s | 0.97 s | 3× / 27× |
-| Hydraulic, ℝ^6000, 2205 vertices, 15 pairs | – | 220.1 s | – | – | – |
+| Traffic, ℝ^963, 45 pairs | 52.1 s | 8.3 s | 3.3 s | 0.64 s | 16× / 81× |
+| Video, ℝ^19200, 10 pairs | 102.7 s | 6.8 s | 5.7 s | 0.65 s | 18× / 158× |
+| Hydraulic, ℝ^6000, 200 vertices, 15 pairs | 25.8 s | 1.4 s | 8.7 s | 0.94 s | 3× / 27× |
+| Hydraulic, ℝ^6000, 2205 vertices, 15 pairs | – | 226.7 s | – | – | – |
 
 | Set | Fred: wrong | Fred: worst | `frechet_c_compute`: worst |
 |---|---:|---:|---:|
@@ -111,7 +111,7 @@ examples/benchmarks/reproduce.rb fred hydraulic` reruns everything (about 15 min
 | Video | 1 of 10 | −1.3% | +8.8·10⁻¹⁰ |
 | Hydraulic, 200 vertices | 0 of 15 | +8.6·10⁻¹⁰ | 1.5·10⁻¹⁴ |
 
-On the truncated hydraulic curves `frechet_c_compute` beats the exact algorithm (1.5 s
+On the truncated hydraulic curves `frechet_c_compute` beats the exact algorithm (1.4 s
 against 8.7 s): for a few hundred vertices in ℝ^6000, the tables (O(nmd)) cost more
 than the bisection saves.
 
@@ -121,8 +121,8 @@ The package's default tolerance for `frechet_c_compute`, and Fred at 10⁻³ per
 
 | Set | Fred | `frechet_c_compute` | exact, 16 threads | Speed-up over Fred (`frechet_c_compute` / exact, 16 threads) |
 |---|---:|---:|---:|---:|
-| Traffic, ℝ^963, 45 pairs | 28.4 s | 3.1 s | 0.63 s | 9.0× / 45× |
-| Video, ℝ^19200, 10 pairs | 53.1 s | 4.0 s | 0.65 s | 13× / 82× |
+| Traffic, ℝ^963, 45 pairs | 29.4 s | 3.2 s | 0.64 s | 9.2× / 46× |
+| Video, ℝ^19200, 10 pairs | 54.1 s | 4.1 s | 0.65 s | 13× / 83× |
 
 - **`frechet_c_compute` keeps its tolerance:** every result is within 10⁻⁵ of the
   exact distance (worst +8.7·10⁻⁶), and never below it by more than rounding
@@ -145,7 +145,7 @@ The package's default tolerance for `frechet_c_compute`, and Fred at 10⁻³ per
   hours" for their sequential Alt–Godau implementation on the full hydraulic curves,
   and about 30 s with random projections and CUDA on Nvidia K40 GPUs. Their hardware
   and implementations differ, and they do not say whether the times are per distance
-  or for all 15. `frechet_c_compute` takes 0.7 to 48 s per pair on one thread.
+  or for all 15. `frechet_c_compute` takes 0.7 to 49 s per pair on one thread.
 
 ## Code
 

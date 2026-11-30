@@ -10,9 +10,10 @@
 # - a box of at most BOUNDARY_RULE_MAX columns and rows whose top and right edges are each
 #   free in one interval (or not at all) often has its exits decided by its boundary
 #   alone (boundary_exits!, the pruning rules of Bringmann, Künnemann and Nusser);
-# - otherwise it is split in four, or in two across its longer side, down to boxes of at
-#   most DECIDE_BLOCK x DECIDE_BLOCK cells, whose cells are visited one by one, as in
-#   decide_column!.
+# - a box of at most SWEEP_CELLS cells is swept cell by cell, as in decide_column!;
+# - otherwise it is split in two: where the scan of a side found an obstruction (where a
+#   run of its free intervals ends), or else across its longer side (or the side whose
+#   exits alone are needed, see cuts_columns), at a node of the tree.
 #
 # (A box that is entered has a free point on its boundary, so it is never empty: there is
 # no test for boxes whose pieces are apart.) Free boxes take time proportional to their
@@ -29,12 +30,16 @@
 # its right and top edges, so the two halves of a split box are processed in order (left
 # then right, or bottom then top) on the same two arrays.
 
-"""Largest side of the boxes of the free-space decision whose cells are visited one by one;
-also the number of segments of the bottom nodes of the trees (BoxTree, LazyBoxTree)."""
+"""The number of segments of the bottom nodes of the trees (BoxTree, LazyBoxTree), and the
+number of segments of a curve at or below which the free space is decided by the plain
+sweep, without the box search."""
 const DECIDE_BLOCK = 8
 
-"""The largest boxes (in cells) of the free-space decision that are swept cell by cell."""
-const SWEEP_CELLS = 6
+"""The largest boxes (in cells) of the free-space decision that are swept cell by cell. Small
+leaves (6 cells) make the search on the OV set of the benchmark of Conradi, van der Hoog
+and Rotenberg, whose free space is broken into many small parts, visit 2.44 million boxes
+instead of 0.31 million (1.8 times slower), and gain at most a few percent elsewhere."""
+const SWEEP_CELLS = 64
 
 # A segment tree over the segments 1:ncell of a curve: its N bottom nodes (N a power of
 # two) are the runs of DECIDE_BLOCK consecutive segments, node 1 is all of them, the

@@ -1,7 +1,10 @@
 # Reproducing the benchmarks
 
-Every speed comparison in this manual can be rerun with one script,
-`examples/benchmarks/reproduce.rb`. It downloads the other programs and the data, builds
+Every speed comparison in this manual but one can be rerun with one script,
+`examples/benchmarks/reproduce.rb`; the exception, the decider against BKN on three
+machines ([The decider against the C++ code of Bringmann, Künnemann
+and Nusser](@ref)), has its own scripts and raw results in
+`examples/benchmarks/cpp_compare/fd_cpp/` (see its README). It downloads the other programs and the data, builds
 the drivers, converts the data, checks the converted inputs against the checksums of the
 published runs, runs the benchmarks, and writes all the tables to
 `output/reproduce/tables.md`. It needs a Linux machine with the tools below; only CGAL
@@ -74,7 +77,7 @@ distance) run on everything the benchmark computes.
 
 | Benchmark | Reproduces | Size | Steps | Minutes |
 |---|---|---|---|---|
-| `decider` | [The decider benchmark of Bringmann, Künnemann and Nusser](@ref), with the trees built in the timed decisions (`FD_MODE=exact_lazy`) and when the curves are read (`exact`) | 40 query files per dataset (`cpp_compare/sample40.txt`), 1000 queries each | `examples/benchmarks/cpp_compare/run.rb` | 2.3 |
+| `decider` | the older harness of `cpp_compare` (the last item of [The decider against the C++ code of Bringmann, Künnemann and Nusser](@ref)), with the trees built in the timed decisions (`FD_MODE=exact_lazy`) and when the curves are read (`exact`) | 40 query files per dataset (`cpp_compare/sample40.txt`), 1000 queries each | `examples/benchmarks/cpp_compare/run.rb` | 2.3 |
 | `decider_pid` | the decider of `run_queries_test.jl` against the C++ code | every 4th file of the sample | the same, `FD_MODE=pid` | 5.3 |
 | `distance` | [The distance: against BKN and CGAL](@ref) | the first 100 pairs of each set of the frog benchmark | `examples/benchmarks/frog/run.rb` (bisect, bisect14, bkn, bkn14, cgal) | 4.4 |
 | `exact` | [The frog benchmark](@ref) of the exact distance | the first 50 pairs of each set | `examples/benchmarks/frog/run.rb` (exact, tables, sweep, dijkstra) | 6.8 |
@@ -106,11 +109,16 @@ Everything goes to `raw/`, `data/` and `example_higher/data/`, which git ignores
 | PEMS-SF, KTH actions, hydraulic test rig, CMU motion capture | UCI, KTH, CMU (the scripts of `example_higher/`) | checksums of the curves | `example_higher/data/` |
 
 The drivers are built into `raw/build/`: `bkn_dist` and `bkn_dist_rtol14`
-(`examples/benchmarks/frog/bkn_dist.cpp` on BKN's code, with the flags of BKN's default
-build, RelWithDebInfo; the second on a copy of `frechet_light.cpp` whose stopping rule is
-`max - min < 1e-14 min`), `cgal_dist` (`-O3`), `frog_driver` (their sources with
-`examples/benchmarks/frog/FreespaceVisualizer.h` instead of the OpenCV visualizer,
-`-O3`), and BKN's decider driver, `raw/frechet/build_bench/decider_bench`.
+(`examples/benchmarks/frog/bkn_dist.cpp` on BKN's code; the second on a copy of
+`frechet_light.cpp` whose stopping rule is `max - min < 1e-14 min`), `cgal_dist`,
+`frog_driver` (their sources with `examples/benchmarks/frog/FreespaceVisualizer.h`
+instead of the OpenCV visualizer), and BKN's decider driver,
+`raw/frechet/build_bench/decider_bench`. All are built with `-O3 -march=native
+-fno-math-errno`, as the C++ port of the decider is: BKN's code as there, CGAL and the
+frog code also with `-ffp-contract=off`, so that no product is fused into another
+rounding. These flags do not change the results (BKN's distances move by at most 9e-13,
+its decisions not at all), and BKN's default build (`-O2 -g`, with `sqrt` setting
+`errno`) is about 5 times slower.
 
 Every converted input is checked against `examples/benchmarks/reproduce/checksums.txt`,
 and the setup stops on a mismatch. The KTH curves are checked too, but only with a
@@ -204,6 +212,36 @@ warning: they depend on ffmpeg's decoder.
 
 `examples/benchmarks/cpp_compare/sample40.txt`
 : The 40 query files per dataset of the sample (drawn once with a fixed seed).
+
+`examples/benchmarks/cpp_compare/fd_cpp/README.md`
+: The decider comparison of [The decider against the C++ code of Bringmann, Künnemann
+  and Nusser](@ref): how to rerun it, on this machine or another.
+
+`examples/benchmarks/cpp_compare/fd_cpp/fd_decider.h`, `examples/benchmarks/cpp_compare/fd_cpp/fd_decider.cpp`
+: `frechet_c_decide_exact` ported to C++ line by line (not part of the package).
+
+`examples/benchmarks/cpp_compare/fd_cpp/fd_bench.cpp`, `examples/benchmarks/cpp_compare/fd_cpp/build.rb`
+: BKN's decider and the port in one program (modes `pass`, `their`, `answers`,
+  `per_query`), and its builds at `-O3` and `-O2` with the same flags for both.
+
+`examples/benchmarks/cpp_compare/fd_cpp/bench.rb`, `examples/benchmarks/cpp_compare/fd_cpp/pass.jl`
+: The timed runs of the comparison (alternating rounds, whole passes), for the port and
+  BKN, and for the Julia package.
+
+`examples/benchmarks/cpp_compare/fd_cpp/summarize.rb`, `examples/benchmarks/cpp_compare/fd_cpp/plot.jl`
+: The tables of the comparison from its raw results, and its figures
+  (`docs/src/assets/decider_speedup.svg`, `docs/src/assets/decider_delta.svg`).
+
+`examples/benchmarks/cpp_compare/fd_cpp/queries/convert.rb`, `examples/benchmarks/cpp_compare/fd_cpp/queries/make_queries.rb`
+: The curves of Porto taxi trips and Mopsi routes in BKN's format, and the
+  queries with known answers from pairs of curves and their distance.
+
+`examples/benchmarks/cpp_compare/fd_cpp/queries/pairs/`, `examples/benchmarks/cpp_compare/fd_cpp/queries/queries.sha256`
+: The pairs of Porto and Mopsi (drawn by BKN's generator) and of the benchmark of
+  Conradi et al., with their distance; the sha256 sums of the query files made from them.
+
+`examples/benchmarks/cpp_compare/fd_cpp/results/`
+: The raw results of the three machines (`results/README.md` describes the files).
 
 `examples/benchmarks/exact_checks.jl`
 : Checks of `frechet_c_compute_exact`: the default method and `method = :tables` give

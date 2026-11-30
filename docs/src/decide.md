@@ -3,10 +3,12 @@
 `frechet_c_decide_exact(P, Q, r)` answers whether the continuous Fréchet distance of
 two curves is at most `r`, exactly (up to the rounding of the free intervals), and
 `frechet_c_compute_bisect(P, Q)` finds the distance to a given precision by bisection
-with it. On the benchmarks below, the decision procedure takes 0.3 to 0.55 times the
-time of the C++ code of Bringmann, Künnemann and Nusser, and the bisection is 8 times
-faster than their distance computation and 27 times faster than CGAL's, at the same
-precision.
+with it. On the benchmarks below, the decision procedure is 1.2 to 2.5 times as fast as
+the C++ code of Bringmann, Künnemann and Nusser, built with the same flags, on 8 of 13
+sets of curves, about as fast on four, and slower on one (Berlin, whose tiny curves take
+tens of nanoseconds per query); the bisection is about as fast as their distance
+computation (faster on three sets, slower on one of tiny curves), and significantly
+faster than CGAL's at the same precision.
 
 ```julia
 using FrechetDist
@@ -117,60 +119,128 @@ value itself.
 
 ## Results
 
-One thread, AMD Ryzen 7 5700G, Julia 1.13.3, g++ 16.2. Every program reads the curves
-first, runs once untimed, and reports the minimum of three timed runs.
+One thread. Every program reads the curves first and runs once untimed.
 
-### The decider benchmark of Bringmann, Künnemann and Nusser
+### The decider against the C++ code of Bringmann, Künnemann and Nusser
 
-The query files of *Walking the Dog Fast in Practice* (SoCG 2019): each holds 1000
-queries (a pair of curves and a radius at the distance times `1 ± 10^l`, `l` from -1 to
--10) on one of three datasets. They are run against the C++ code
-(`FrechetLight::lessThanWithFilters`, commit 93f8d44, built with the flags of their
-default build). FrechetDist on prepared curves, with the trees built inside the timed
-decisions; the C++ code computes its bounding boxes and prefix lengths untimed. On 40
-random query files per dataset (40,000 queries each; every query gets the same answer
-from both):
+The decider of Bringmann, Künnemann and Nusser (BKN; *Walking the Dog Fast in Practice*,
+SoCG 2019; `FrechetLight::lessThanWithFilters`, commit 93f8d44) is the fastest published
+one: Conradi, van der Hoog and Rotenberg (SoCG 2026) find it faster than every other
+code they test. It is run against `frechet_c_decide_exact` twice: the Julia package, and
+the same decider ported to C++ line by line (the same tests in the same order, the same
+floating-point operations), built into one program with BKN's code and with the same
+flags (`-O3 -march=native -fno-math-errno -flto`). The port separates the algorithm from
+the language.
 
-| Dataset | Curves | C++ | `frechet_c_decide_exact` | ratio |
-|:--|--:|--:|--:|--:|
-| sigspatial (GIS Cup 2017) | 20,199 | 0.242 s | 0.105 s | 0.43 |
-| characters (handwriting) | 2,858 | 0.372 s | 0.112 s | 0.30 |
-| geolife (GPS) | 16,966 | 1.520 s | 0.821 s | 0.54 |
+The queries, each a pair of curves and a distance `r`:
 
-FrechetDist is faster on 30, 39 and 28 of the 40 files. On the others, both take at
-most 6 ms for the 1000 queries; the largest loss is 1.82 ms against
-0.86 ms (geolife), where the cost of its filters per query dominates. Building the
-trees when the curves are read instead (untimed, as the C++ code does with its boxes)
-saves little: 0.094, 0.106 and 0.725 s. The setup, scripts and more tables are in
-`examples/benchmarks/cpp_compare/README.md` of the repository; `ruby
-examples/benchmarks/reproduce.rb decider` reruns it (see [Reproducing the benchmarks](@ref)).
+- **BKN's benchmark.** Their files `<set>_query_decider_<k>_<l>_<plus|minus>.txt` of
+  1000 queries: a curve and one of its 2^k-th to (2^(k+1) − 1)-th nearest by Fréchet
+  distance, at random (k = 1 the nearest, the hardest), and the distance `d` of the pair
+  times `1 + 2^l` (plus) or `1 − 2^l` (minus), `l` from −10 to 2. On sigspatial (GIS Cup
+  2017), characters (handwriting) and geolife (GPS); the sample is every tenth of 40
+  random files per dataset (`cpp_compare/sample40.txt`), 4,000 queries each.
+- **Porto and Mopsi.** Porto taxi trips (16,384 of the ECML/PKDD 2015 challenge) and
+  Mopsi routes (6,730, 2014). The pairs are drawn by BKN's own generator, unchanged; the
+  query distance is `d(1 + δ)` or `d(1 − δ)` by a fair coin, δ = 2^-10, 2^-14, 2^-18 and
+  2^-22, so the answer of every query is known: 56,000 and 47,992 queries.
+- **Conradi et al.** The pairs of the eight sets of their benchmark (200 per set, 110 of
+  OV), with queries made the same way: 6,040.
+
+Per query file, each query has its own copy of its curves, so that no decision reuses
+the work of another; one untimed pass, then 30 timed passes, the minimum, summed over
+the files; 10 rounds that alternate which code runs first, and the median (the Julia
+runs: 2 or 3 rounds, Conradi et al. 3). The work per curve done when it is read is not
+timed, for both: the bounding box and the prefix lengths (BKN), and also the tree of the
+boxes of its pieces (FrechetDist). Three machines: AMD Ryzen 7 5700G (g++ 16.2),
+Qualcomm Snapdragon X Elite (ARM64, Linux under WSL2, g++ 16.2) and Intel Core Ultra 7
+265 (g++ 13.3, on a performance core); Julia 1.13.4. Every answer is right: those of the
+port are the same as BKN's on all 897,000 queries of their benchmark, those of the Julia
+package on the 120,000 of 40 files per dataset (`reproduce.rb decider`), and both give
+the known answer on the others.
+
+![The speedup over BKN per set and machine](assets/decider_speedup.svg)
+
+The speedup is BKN's time over the other's (the figure leaves out Berlin and UniD, whose
+800 queries take under 0.2 ms in all):
+
+| Data | Set | Ryzen: port | Julia | Snapdragon: port | Julia | Core Ultra: port | Julia |
+|:--|:--|--:|--:|--:|--:|--:|--:|
+| BKN | sigspatial | 1.96 | 1.71 | 2.05 | 1.83 | 1.87 | 1.73 |
+| BKN | characters | 1.18 | 1.01 | 1.32 | 1.09 | 1.20 | 1.05 |
+| BKN | geolife | 1.74 | 1.58 | 1.88 | 1.73 | 1.65 | 1.49 |
+| taxi | Porto | 1.77 | 1.56 | 1.89 | 1.61 | 1.77 | 1.52 |
+| routes | Mopsi | 1.41 | 1.27 | 1.47 | 1.37 | 1.42 | 1.19 |
+| Conradi et al. | drifter | 2.67 | 2.38 | 2.61 | 2.50 | 2.38 | 2.10 |
+| Conradi et al. | pigeons | 1.91 | 1.70 | 1.85 | 1.81 | 1.69 | 1.47 |
+| Conradi et al. | chicago | 1.67 | 1.40 | 1.75 | 1.45 | 1.56 | 1.40 |
+| Conradi et al. | UniD | 1.27 | 1.05 | 1.40 | 0.92 | 1.20 | 1.23 |
+| Conradi et al. | Berlin | 1.36 | 0.85 | 1.42 | 0.77 | 1.26 | 0.96 |
+| Conradi et al. | geolife | 1.20 | 1.06 | 1.14 | 1.10 | 1.09 | 0.94 |
+| Conradi et al. | athens | 1.13 | 1.02 | 1.23 | 1.09 | 1.10 | 0.99 |
+| Conradi et al. | OV | 1.96 | 1.61 | 2.51 | 1.82 | 2.17 | 1.70 |
+
+- The port is faster than BKN on every set and machine, by 1.1 to 2.7 times. The Julia
+  package is 1.2 to 2.5 times as fast on eight sets, and about as fast on four
+  (characters, and geolife, athens and UniD of Conradi et al.; UniD 0.92 to 1.23). It is
+  slower on Berlin, whose curves of 6 to 12 vertices are decided in tens of nanoseconds,
+  where the cost of a Julia call (about 30 ns) is most of it: it takes 1.04 to 1.3 times
+  BKN's time. The timings of UniD and Berlin (800 queries in under 0.2 ms) are the
+  noisiest.
+- The sample matters: on all 40 files of BKN's sample (Ryzen, one round) the port is
+  1.63, 1.37 and 1.75 times as fast, and the Julia package 1.43, 1.20 and 1.57.
+- In BKN's own protocol (`deciderComparisonExp`: one `FrechetLight` for all the queries,
+  the mean of five runs per file) the port is 1.75, 1.82 and 1.73 times as fast on
+  Porto (Ryzen, Snapdragon, Core Ultra) and 1.38, 1.41 and 1.38 on Mopsi.
+- The speedup changes little with how close the query distance is to the distance
+  (within about 7% from δ = 2^-10 to 2^-22):
+
+![The speedup of the port by δ](assets/decider_delta.svg)
+
+- At `-O2` (the optimization level of their CMake build) the port is faster on every
+  set and machine but athens on x86-64 (0.97 and 0.99, about even), by 1.0 to 2.6
+  times; the speedups are lower than at `-O3` on x86-64 (OV most: 1.43 and 1.51 against
+  1.96 and 2.17), whose baseline, which `-O2` targets, has no FMA instruction, so the
+  fused products of the port become library calls. BKN's default build (`-O2 -g`, with
+  `sqrt` setting `errno`) is about 5 times slower than with these flags.
+- The C++ port, the drivers, the scripts that make the Porto and Mopsi data and the queries,
+  and the raw results of the three machines are in
+  `examples/benchmarks/cpp_compare/fd_cpp/` of the repository (its README tells how to
+  rerun them); the port is not part of the package. `ruby
+  examples/benchmarks/reproduce.rb decider` runs the older harness of
+  `examples/benchmarks/cpp_compare` on 40 files per dataset, which times the building of
+  the trees inside the decisions: there the Julia package takes 0.97, 0.90 and 0.71
+  times BKN's time.
 
 ### The distance: against BKN and CGAL
 
 The benchmark of Conradi, van der Hoog and Rotenberg, *On computing the (exact)
 Fréchet distance with a frog* (SoCG 2026): eight sets of real planar curves; the first
 100 pairs of each, 800 in all (`ruby examples/benchmarks/reproduce.rb distance` reruns
-it). Total seconds:
+it). The C++ codes are built with `-O3 -march=native -fno-math-errno` (CGAL also with
+`-ffp-contract=off`). Total seconds,
+one thread, AMD Ryzen 7 5700G, the minimum of three timed runs:
 
 | Set | bisection, atol 1e-10 | BKN, atol 1e-10 | CGAL, 1e-10 | bisection, rtol 1e-14 | BKN, rtol 1e-14 |
 |:--|--:|--:|--:|--:|--:|
-| geolife | 0.12 | 0.22 | 1.03 | 0.17 | 0.34 |
-| pigeons | 0.18 | 0.44 | 1.76 | 0.27 | 0.73 |
-| athens | 0.16 | 0.49 | 2.27 | 0.20 | 0.65 |
-| ov | 0.61 | 7.96 | 25.99 | 0.73 | 10.07 |
-| chicago | 0.01 | 0.05 | 0.16 | 0.01 | 0.07 |
-| drifter | 0.09 | 0.17 | 1.01 | 0.14 | 0.29 |
-| unid | 0.00 | 0.01 | 0.11 | 0.00 | 0.01 |
+| geolife | 0.03 | 0.03 | 1.09 | 0.04 | 0.04 |
+| pigeons | 0.03 | 0.07 | 1.86 | 0.05 | 0.12 |
+| athens | 0.06 | 0.06 | 2.32 | 0.08 | 0.08 |
+| ov | 0.91 | 1.27 | 27.36 | 1.08 | 1.61 |
+| chicago | 0.00 | 0.01 | 0.16 | 0.01 | 0.01 |
+| drifter | 0.01 | 0.02 | 1.04 | 0.02 | 0.04 |
+| unid | 0.00 | 0.00 | 0.12 | 0.00 | 0.00 |
 | berlin | 0.00 | 0.00 | 0.01 | 0.00 | 0.00 |
-| **total** | **1.18** | **9.34** | **32.33** | **1.53** | **12.18** |
+| **total** | **1.06** | **1.45** | **33.95** | **1.28** | **1.90** |
 
 - BKN is `FrechetLight::calcDistance` (stopping rule `max - min < 1e-10`; the rtol
   column is a copy with `max - min < 1e-14 min`); CGAL is its dD Fréchet distance
-  package with error 1e-10.
-- Per pair, at atol 1e-10, FrechetDist is faster than BKN on 63 to 100 of the 100 pairs
-  per set and faster than CGAL on 86 to 100. Its losses are mostly cheap pairs (BKN's
-  median on them: 0.66 ms on geolife, 0.31 ms on pigeons, 3 µs on unid); the worst
-  ratio is 6.9 (10.4 ms against 1.5 ms).
+  package with error 1e-10, which certifies its bounds.
+- The bisection is about as fast as BKN's distance computation: faster on OV (on every
+  pair), pigeons and drifter, slower on UniD (by the mean per pair, 0.013 ms against
+  0.006 ms), and about as fast on the others. Per pair it is
+  faster on 2 to 48 of the 100 pairs of the other sets, most of them cheap (BKN's median
+  on the pairs lost: 0.001 to 0.44 ms). It is faster than CGAL on every pair.
 - Accuracy against exact values (the sets whose coordinates the exact code of Conradi
   et al. represents exactly): FrechetDist within 5.1e-11 (half the tolerance, plus
   rounding), BKN within 8.4e-11. At rtol 1e-14, FrechetDist is within 7.5e-14 relative
@@ -179,7 +249,7 @@ it). Total seconds:
 ### High dimensions
 
 The sausages keep the search effective in high dimensions. On the 780 pairs of 40
-video clips in ℝ^1200 (KTH actions at 40 × 30 pixels), the bisection takes 13.9 s in
-all; on the 66 pairs of 12 clips in ℝ^19200 (160 × 120 pixels), 67.1 s. In a Hilbert
-space with cached distances it is 3.8 and 14.4 times faster (see [Curves in Hilbert
+video clips in ℝ^1200 (KTH actions at 40 × 30 pixels), the bisection takes 14.6 s in
+all; on the 66 pairs of 12 clips in ℝ^19200 (160 × 120 pixels), 62.5 s. In a Hilbert
+space with cached distances it is 4.7 and 14.0 times faster (see [Curves in Hilbert
 spaces](@ref)).

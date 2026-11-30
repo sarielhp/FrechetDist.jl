@@ -98,7 +98,7 @@ the lower bound `(|ca| + |cb| - |ab|) / 2` on the distance from `c` to the segme
 Measured with `example_higher/hilbert_accuracy.jl`, on 200 pairs of random walks in
 ℝ^2 to ℝ^200 given as `HilbertSpace(points)`: the bisection at `rtol = 1e-14` agrees
 with the coordinates to 8.4e-15 relative, and the exact distance is the same `Float64`
-on 132 of 200 pairs and within 1.8e-15 relative (8 ulps) on the others. In
+on 135 of 200 pairs and within 1.8e-15 relative (8 ulps) on the others. In
 `test/test_hilbert.jl`: for a polynomial kernel, the results agree with those on its explicit feature map; for
 a Gaussian kernel, the decisions agree with the plain cell-by-cell sweep; on degenerate
 curves (collinear vertices, vertices on a grid, many vertices on one segment,
@@ -248,13 +248,13 @@ frame distance a pair needs is computed inside its time:
 
 | Set | Pairs | D | Function | Coordinates | Hilbert space | Speed-up | Largest difference | Frame distances computed |
 |---|---|---|---|---|---|---|---|---|
-| KTH, 40 × 30 | 780 | 1200 | bisection (rtol 1e-10) | 13.89 s | 3.70 s | 3.8× | 9.0e-11 | 0.32 n m |
-| KTH, 40 × 30 | 780 | 1200 | exact | 32.85 s | 4.72 s | 7.0× | 3.4e-15 | 0.33 n m |
-| KTH, 160 × 120 (`kth`) | 66 | 19200 | bisection (rtol 1e-10) | 67.14 s | 4.66 s | 14× | 7.5e-11 | 0.56 n m |
-| KTH, 160 × 120 (`kth`) | 66 | 19200 | exact | 39.29 s | 4.80 s | 8.2× | 5.5e-14 | 0.56 n m |
+| KTH, 40 × 30 | 780 | 1200 | bisection (rtol 1e-10) | 14.63 s | 3.12 s | 4.7× | 9.0e-11 | 0.30 n m |
+| KTH, 40 × 30 | 780 | 1200 | exact | 34.12 s | 3.88 s | 8.8× | 3.4e-15 | 0.31 n m |
+| KTH, 160 × 120 (`kth`) | 66 | 19200 | bisection (rtol 1e-10) | 62.52 s | 4.46 s | 14× | 7.5e-11 | 0.52 n m |
+| KTH, 160 × 120 (`kth`) | 66 | 19200 | exact | 41.05 s | 4.55 s | 9.0× | 5.5e-14 | 0.51 n m |
 
 On coordinates, the decisions compute the distance of a pair of frames, O(D), many
-times over; in the space each is computed once, and a pair needs only a third to a half
+times over; in the space each is computed once, and a pair needs only about a third to a half
 of the n m frame distances. The differences are those of the tolerance (bisection) and
 of rounding (exact: the coordinates return a critical value, the space the smallest
 `Float64` its decider accepts).
@@ -263,15 +263,15 @@ of rounding (exact: the coordinates return a critical value, the space the small
 
 | Distance | Accuracy | Time |
 |---|---|---|
-| DTW (sum) | 0.462 | 31.2 s |
-| discrete Fréchet | 0.538 | 20.7 s |
-| Fréchet, coordinates | 0.712 | 18.6 s |
-| Fréchet, `HilbertSpace` (Euclidean) | 0.712 | 9.6 s |
+| DTW (sum) | 0.462 | 32.1 s |
+| discrete Fréchet | 0.538 | 21.4 s |
+| Fréchet, coordinates | 0.712 | 18.9 s |
+| Fréchet, `HilbertSpace` (Euclidean) | 0.712 | 7.8 s |
 
-The two Fréchet runs make the same prediction on all 52 queries; the space halves the
-time. (DTW and the discrete Fréchet distance are plain dynamic programs in the script,
-computing every frame distance of a pair unless they abandon it early; their times are
-not a comparison of algorithms.) On the first queries, the space computes 0.28 to 0.57
-million frame distances per query, in cache blocks of 256 × 256 distances taking 0.32
-to 0.37 GB (up to 1.1 GB on test, against 1528 clips), freed by `empty!` after each
-query.
+The two Fréchet runs make the same prediction on all 52 queries; the space takes less
+than half the time. (DTW and the discrete Fréchet distance are plain dynamic programs
+in the script, computing every frame distance of a pair unless they abandon it early;
+their times are not a comparison of algorithms.) On the first queries, the space
+computes 0.28 to 0.57 million frame distances per query, in cache blocks of 256 × 256
+distances taking 0.32 to 0.37 GB (up to 1.1 GB on test, against 1528 clips), freed by
+`empty!` after each query.

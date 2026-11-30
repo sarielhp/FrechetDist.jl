@@ -1,0 +1,4 @@
+their 1 porto bkn 253.883 ms (sum over the files of the mean of 5 runs)
+their 1 porto fd 144.101 ms (sum over the files of the mean of 5 runs)
+their 2 porto fd 144.574 ms (sum over the files of the mean of 5 runs)
+their 2 porto bkn 272.533 ms (sum over the files of the mean of 5 runs)

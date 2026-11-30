@@ -38,7 +38,12 @@ module Setup
             '27c497b2e26c66e62084377edb5b45281b72f220', File.join(FROG, 'discrete-subtrajectory-clustering-test-suite')]
   }.freeze
   FRED = 'Fred-Frechet==1.14.5'
-  BKN_FLAGS = %w[-O2 -g -DNDEBUG -std=c++11 -fno-omit-frame-pointer -DNVERBOSE -fopenmp -DWITH_OPENMP -flto].freeze
+  # The C++ codes are built with the same result-neutral flags as the decider comparison
+  # (examples/benchmarks/cpp_compare/fd_cpp/build.rb): -O3 for the machine, and no errno
+  # from sqrt. BKN as there; CGAL and the exact frog code also with -ffp-contract=off, so
+  # that no product is fused into a different rounding.
+  BKN_FLAGS = %w[-O3 -march=native -fno-math-errno -DNDEBUG -std=c++11 -DNVERBOSE -fopenmp -DWITH_OPENMP -flto].freeze
+  FAST_FLAGS = %w[-O3 -march=native -fno-math-errno -ffp-contract=off].freeze
   BKN_SOURCES = %w[frechet_light.cpp frechet_naive.cpp geometry_basics.cpp filter.cpp orth_range_search.cpp
                    parser.cpp query.cpp times.cpp curve.cpp].freeze
   # The stopping rule of the BKN variant at relative precision 1e-14 (applied to a copy).
@@ -122,7 +127,7 @@ module Setup
     end
   end
 
-  # BKN's code, its decider benchmark driver (their default build flags; README of
+  # BKN's code, its decider benchmark driver (BKN_FLAGS; README of
   # cpp_compare), and the distance drivers (the same flags) at both stopping rules.
   def setup_bkn
     clone(:bkn)
@@ -164,7 +169,7 @@ module Setup
   def setup_cgal
     return warn("   #{CGAL_HEADER} not found: the CGAL column is skipped") unless File.exist?(CGAL_HEADER)
 
-    sh('g++', '-std=c++17', '-O3', '-DNDEBUG', '-o', File.join(BUILD, 'cgal_dist'), File.join(BENCH, 'frog/cgal_dist.cpp'),
+    sh('g++', '-std=c++17', *FAST_FLAGS, '-DNDEBUG', '-o', File.join(BUILD, 'cgal_dist'), File.join(BENCH, 'frog/cgal_dist.cpp'),
        '-lgmp', '-lmpfr')
   end
 
@@ -182,7 +187,7 @@ module Setup
     FileUtils.mkdir_p(build)
     FileUtils.cp(Dir.glob(File.join(dir, 'src/*.{h,cpp}')), build)
     FileUtils.cp(%w[FreespaceVisualizer.h frog_driver.cpp].map { |f| File.join(BENCH, 'frog', f) }, build)
-    sh('g++', '-std=c++20', '-O3', '-DNDEBUG', '-fopenmp', '-o', File.join(BUILD, 'frog_driver'), 'frog_driver.cpp',
+    sh('g++', '-std=c++20', *FAST_FLAGS, '-DNDEBUG', '-fopenmp', '-o', File.join(BUILD, 'frog_driver'), 'frog_driver.cpp',
        'geometry_types.cpp', 'FrechetDistance.cpp', 'FrechetSubroutines.cpp', 'HierarchicalSimplification.cpp',
        '-lgmpxx', '-lgmp', chdir: build)
   end

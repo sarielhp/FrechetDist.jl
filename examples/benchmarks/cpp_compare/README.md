@@ -9,14 +9,17 @@ commit `93f8d44`) and on FrechetDist, on the same curve files and the same queri
 Each query is a pair of curves and a distance `r`; the answer is whether the Fréchet
 distance of the curves is below `r`. The queries come in files
 `<set>_query_decider_<k>_<l>_<plus|minus>.txt` of 1000 queries each, whose distance is
-the Fréchet distance of the pair times `1 + 10^l` (plus) or `1 - 10^l` (minus): the
-smaller `l`, the closer the query is to the distance and the harder it is to decide.
+the Fréchet distance of the pair times `1 + 2^l` (plus) or `1 - 2^l` (minus): the
+smaller `l`, the closer the query is to the distance and the harder it is to decide. The
+second curve is one of the 2^k-th to (2^(k+1) - 1)-th nearest of the first by Fréchet
+distance, at random, so `k = 1` holds the hardest queries.
 There are 897 files: 322 for sigspatial (20,199 curves), 253 for characters (2,858
 curves) and 322 for geolife (16,966 curves).
 
 ## Results: exact decisions
 
-One thread, AMD Ryzen 7 5700G, Julia 1.13.3, g++ 16.2. Both programs read the curves
+One thread, AMD Ryzen 7 5700G, Julia 1.13.4, g++ 16.2 (the C++ code at `-O3 -march=native
+-fno-math-errno`, see Setup). Both programs read the curves
 of a query file first, with the per-curve work their deciders rely on (the C++ `Curve`
 computes the bounding box and prefix lengths of a curve; FrechetDist's `DecideCurve`
 checks the curve and computes its width, bounding box and prefix lengths, and a tree
@@ -30,17 +33,17 @@ minutes).
 
 | Dataset | Queries | C++ | `frechet_c_decide_exact`, trees built when read | trees built on demand | ratio to C++ |
 |:--|--:|--:|--:|--:|--:|
-| sigspatial | 40,000 | 0.242 s | 0.094 s | 0.105 s | 0.43 |
-| characters | 40,000 | 0.372 s | 0.106 s | 0.112 s | 0.30 |
-| geolife | 40,000 | 1.520 s | 0.725 s | 0.821 s | 0.54 |
+| sigspatial | 40,000 | 0.042 s | 0.034 s | 0.041 s | 0.97 |
+| characters | 40,000 | 0.060 s | 0.052 s | 0.055 s | 0.90 |
+| geolife | 40,000 | 0.288 s | 0.190 s | 0.206 s | 0.71 |
 
-Reading the curves (not timed above) takes 4.2 s, 3.3 s and 17.2 s for C++, and 5.7 s,
-3.3 s and 21.5 s for FrechetDist with the trees built when the curves are read (each
+Reading the curves (not timed above) takes 3.8 s, 3.1 s and 15.7 s for C++, and 5.8 s,
+3.4 s and 22.9 s for FrechetDist with the trees built when the curves are read (each
 query file reads its curves again).
 
 On every 4th file of the sample (10,000 queries per dataset), the decider of
-`run_queries_test.jl` takes 5.63 s, 1.71 s and 62.3 s, against 0.08 s, 0.08 s and
-0.44 s for the C++ code: 73, 20 and 140 times longer.
+`run_queries_test.jl` takes 5.72 s, 1.82 s and 62.5 s, against 0.013 s, 0.013 s and
+0.084 s for the C++ code: 427, 137 and 746 times longer.
 
 `frechet_c_decide_exact` is the library's exact decision procedure, on prepared curves
 (`FD_MODE=exact` builds the trees when the curves are read; `exact_lazy` prepares them
@@ -58,19 +61,23 @@ adaptive steps over pieces of the curves that lie in balls within `r` of each ot
 down, while a simplification keeps at most an eighth of the vertices), which settle
 the query when the simplified curves are more than `2w` from `r`; and the free space
 of the curves themselves. The free space is searched by a recursive decomposition
-into boxes (in four when square, otherwise in two across the longer side): a box whose
+into boxes (in two, across the longer side or where a side of the box stops being free): a box whose
 two curve pieces are all within `r` of each other (or all
 farther apart) is settled through its boundary, a box that nothing enters is skipped,
 a box of at most 256 columns and rows whose top and right edges are each free in one
 interval is often settled from its boundary alone (the pruning rules of the C++ code,
 with the free intervals found by skipping along the curves by arc length), and boxes of
-at most 8 x 8 cells are visited cell by cell. All the tests are exact, up
+at most 64 cells are visited cell by cell. All the tests are exact, up
 to the rounding of the free intervals.
 
-By group of query files (the same `l` and sign), FrechetDist is slower than the C++
-code only on groups far from the distance (`l` from -4 to 2), which take at most 5 ms
-for both; FrechetDist is faster on 30, 39 and 28 of the 40 files, and on the others
-both take at most 6 ms for the 1000 queries. The breakdown by `l` is printed by
+By file, FrechetDist is faster on 9, 8 and 24 of the 40. The files it loses are mostly
+those far from the distance, whose 1000 queries take about a millisecond or less for
+both, so that fixed costs (a Julia call, the trees built inside the decisions) weigh
+most; the largest loss is 2.3 ms against 1.5 ms (a sigspatial file with `l = -8`). This
+harness times each file separately, with the trees built inside the decisions; the
+comparison of `fd_cpp/` (whole passes, every query on its own copies of its curves, the
+trees built untimed, and the decider also ported to C++) is the one the docs report. The
+breakdown by `l` is printed by
 `ruby examples/benchmarks/cpp_compare/summarize.rb` (with `OUT` the output directory
 of `run.rb`).
 
@@ -84,7 +91,7 @@ building is part of the timed decisions (`FD_MODE=exact_lazy`: the curves are pr
 again, untimed, before each timed run), and the C++ code still computes its bounding
 boxes and prefix lengths untimed. Most decisions are settled by the filters or near the
 root of the trees: building the trees on demand, inside the timed decisions, costs
-0.011, 0.006 and 0.096 s more than having them built when the curves are read (the
+0.007, 0.003 and 0.016 s more than having them built when the curves are read (the
 table above), while building every tree when the curves are read is part of their
 reading time.
 
@@ -100,11 +107,12 @@ tracked):
 2. Convert with their scripts, unchanged: `geolife_converter.py` (in
    `Geolife Trajectories 1.3/`), the sigspatial loop of `fetch_and_convert_data.sh`, and
    `character_converter.m` (octave).
-3. Build the driver with the flags of their CMake default build (RelWithDebInfo), from
-   `raw/frechet`:
+3. Build the driver with the flags of the C++ port of the decider (`fd_cpp/build.rb`),
+   from `raw/frechet` (their default build, `-O2 -g` with `sqrt` setting `errno`, is
+   about 5 times slower):
 
    ```
-   g++ -O2 -g -DNDEBUG -std=c++11 -fno-omit-frame-pointer -DNVERBOSE -fopenmp \
+   g++ -O3 -march=native -fno-math-errno -DNDEBUG -std=c++11 -DNVERBOSE -fopenmp \
        -DWITH_OPENMP -flto -Isrc -o build_bench/decider_bench \
        ../../examples/benchmarks/cpp_compare/decider_bench.cpp src/frechet_light.cpp \
        src/frechet_naive.cpp src/geometry_basics.cpp src/filter.cpp \
@@ -134,6 +142,6 @@ points, so they see the same curves.
   trajectories under other names, so every later number refers to a different
   trajectory. Results on data converted that way are
   meaningless: use the original converter.
-- **No `-march=native` for the C++ code.** With `-march=native`, g++ contracts
-  multiplications and additions into FMA instructions, which changes the rounding of
-  the C++ deciders; the benchmark builds them with their default flags.
+- **`-march=native` fuses products.** With it, g++ contracts multiplications and
+  additions into FMA instructions in their code, which changes its rounding; its answers
+  on all 897,000 queries of the benchmark stay the same.
