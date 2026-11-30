@@ -34,6 +34,9 @@ locally), `docs/build/`, and the `Manifest.toml` files of the package and the ex
 | `docs/src/index.md` | The front page: overview, point types, the main functions |
 | `docs/src/installation.md`, `docs/src/quickstart.md` | Installing, and a first example |
 | `docs/src/algorithms.md` | The implemented algorithms, by function |
+| `docs/src/continuous.md` | The ways to compute the continuous Fréchet distance, and which to use |
+| `docs/src/dimensions.md` | Curves in any dimension: the point types |
+| `docs/src/variants.md` | The variants of the Fréchet distance, with links to their pages |
 | `docs/src/performance.md` | The comparisons with the other implementations, in short, with links to them |
 | `docs/src/decide.md`, `docs/src/exact.md` | The decision procedure, the bisection, and the exact distance, with their benchmarks |
 | `docs/src/frechet_discrete.md`, `docs/src/sweep.md` | The discrete Fréchet distance and dynamic time warping; the sweep distance |

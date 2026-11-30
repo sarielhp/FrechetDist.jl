@@ -30,15 +30,19 @@ curves with their distances, free-space diagrams and animated morphings.
 
 ## Features
 
-- **Continuous Fréchet distance:** exact, to a chosen precision, approximate within
-  any factor, and the exact decision procedure (is the distance at most r?).
-- **High dimensions:** curves with thousands of coordinates, exact and fast.
-- **Curves in Hilbert spaces:** curves known only through the distances between
-  their vertices, such as curves in the feature space of a kernel.
-- **Variants:** the discrete, retractable and VE-Fréchet distances, dynamic time
-  warping, and the sweep distance.
-- **Simplification** and **morphings** (the matchings that realize the distances,
-  which can be composed and animated).
+- **[The continuous Fréchet distance](https://sarielhp.github.io/FrechetDist.jl/dev/continuous/),** computed in one of several
+  ways: exactly, to a chosen precision, to a tolerance with a matching that realizes
+  it, or within a given factor; or just decided (is the distance at most r?).
+- **[Any dimension](https://sarielhp.github.io/FrechetDist.jl/dev/dimensions/):** planar curves, 3D, and curves with thousands
+  of coordinates, exact and fast.
+- **[Curves in Hilbert spaces](https://sarielhp.github.io/FrechetDist.jl/dev/hilbert/):** curves known only through the
+  distances between their vertices, such as curves in the feature space of a kernel.
+- **[Variants](https://sarielhp.github.io/FrechetDist.jl/dev/variants/):** the discrete, retractable and VE-Fréchet distances,
+  dynamic time warping, and the sweep distance.
+- **[Simplification](https://sarielhp.github.io/FrechetDist.jl/dev/simplification/):** curves with fewer vertices within a
+  given Fréchet distance, palettes and hierarchies of simplifications.
+- **[Morphings](https://sarielhp.github.io/FrechetDist.jl/dev/morphing/):** the matchings that realize the distances, which can
+  be monotonized, composed, sampled in time and animated.
 
 ## Documentation
 
