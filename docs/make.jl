@@ -17,6 +17,7 @@ makedocs(
         "installation.md",
         "quickstart.md",
         "algorithms.md",
+        "performance.md",
         "decide.md",
         "exact.md",
         "hilbert.md",

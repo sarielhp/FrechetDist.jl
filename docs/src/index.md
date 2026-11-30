@@ -11,8 +11,8 @@ FrechetDist computes the Fréchet distance between curves in low dimensions (the
 plane, 3D) and in high dimensions (thousands of coordinates). Approximating the
 distance is very fast, and `frechet_c_compute_bisect` gets it to any chosen precision.
 The exact distance, `frechet_c_compute_exact`, takes quadratic time and memory in the
-number of vertices; on high-dimensional curves it is 81 to 158 times faster than Fred on
-all threads (see [High-dimensional curves: comparison with Fred](@ref)).
+number of vertices; on high-dimensional curves it is 81 to 158 times faster than
+[Fred](https://pypi.org/project/Fred-Frechet/) on all threads (see [High-dimensional curves: comparison with Fred](@ref)).
 
 Use these two instead of the older `frechet_c_compute` (a relative tolerance, 10⁻⁵ by
 default, with a matching that realizes the distance): on some inputs its performance is
@@ -22,6 +22,7 @@ catastrophically bad. On [example 35](https://sarielhp.github.io/FrechetDist.jl/
 
 - [Installation](installation.md) and [Quick start](quickstart.md)
 - [Implemented algorithms](algorithms.md): every function, grouped by problem
+- [Performance](performance.md): against the other implementations, with links to them
 - [Deciding, and the distance by bisection](decide.md) and [The exact
   distance](exact.md): how they work, with benchmarks against the C++ codes
 - [Curves in Hilbert spaces](hilbert.md): the Fréchet distance between curves known

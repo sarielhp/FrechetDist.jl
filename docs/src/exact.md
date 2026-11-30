@@ -4,7 +4,7 @@
 tolerance: the critical value of Alt and Godau that the distance equals, computed in
 floating point. On the benchmark of Conradi, van der Hoog and Rotenberg (400 pairs of
 real planar curves), it takes 6.1 s in total on one thread, against 74.3 s and 65.7 s
-for the two variants of their exact C++ code, and it is faster on all pairs but one.
+for the two variants of their [exact C++ code](https://doi.org/10.5281/zenodo.19074030), and it is faster on all pairs but one.
 On traffic and video curves in ℝ^963 and ℝ^19200 it is 16 to 18 times faster than Fred
 on one thread (see [High-dimensional curves: comparison with Fred](@ref)).
 

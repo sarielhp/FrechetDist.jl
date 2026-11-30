@@ -4,11 +4,11 @@
 two curves is at most `r`, exactly (up to the rounding of the free intervals), and
 `frechet_c_compute_bisect(P, Q)` finds the distance to a given precision by bisection
 with it. On the benchmarks below, the decision procedure is 1.2 to 2.5 times as fast as
-the C++ code of Bringmann, Künnemann and Nusser, built with the same flags, on 8 of 13
+the [C++ code](https://gitlab.mpi-klsb.mpg.de/anusser/frechet_distance) of Bringmann, Künnemann and Nusser, built with the same flags, on 8 of 13
 sets of curves, about as fast on four, and slower on one (Berlin, whose tiny curves take
 tens of nanoseconds per query); the bisection is about as fast as their distance
 computation (faster on three sets, slower on one of tiny curves), and significantly
-faster than CGAL's at the same precision.
+faster than [CGAL](https://doc.cgal.org/latest/Frechet_distance/)'s at the same precision.
 
 ```julia
 using FrechetDist
