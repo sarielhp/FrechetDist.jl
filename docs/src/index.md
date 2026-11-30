@@ -7,6 +7,11 @@
 **Gallery of examples: [sarielhp.github.io/FrechetDist.jl/gallery](https://sarielhp.github.io/FrechetDist.jl/gallery/)**: pairs of
 curves with their distances, free-space diagrams and animated morphings.
 
+*AI statement.* The rewrite of the old version was done by Claude (Anthropic's Claude
+Opus 5.5, and Claude Sonnet 5.5 for the earlier part, in October 2026), who also
+carried out the optimization and research that made this version so much faster. This
+includes rewriting most of the code and the documentation (including this page).
+
 FrechetDist computes the Fréchet distance between curves in low dimensions (the
 plane, 3D) and in high dimensions (thousands of coordinates). Approximating the
 distance is very fast, and `frechet_c_compute_bisect` gets it to any chosen precision.

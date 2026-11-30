@@ -13,6 +13,11 @@ forward.
 
 *New version (Nov 26)*: Much much faster than the previous versions.
 
+*AI statement.* The rewrite of the old version was done by Claude (Anthropic's Claude
+Opus 5.5, and Claude Sonnet 5.5 for the earlier part, in October 2026), who also
+carried out the optimization and research that made this version so much faster. This
+includes rewriting most of the code and the documentation (including this page).
+
 **Fast:** on real curves, the decision procedure is as fast as the fastest C++ code
 ([BKN](https://gitlab.mpi-klsb.mpg.de/anusser/frechet_distance)) or faster, except on
 tiny curves; the distance by bisection is about as fast as BKN's and significantly
