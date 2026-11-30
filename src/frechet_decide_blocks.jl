@@ -7,9 +7,9 @@
 #   of every point of the other, by their bounding boxes, or their sausages in
 #   frechet_decide_sausage.jl) is free, and what is reachable on its top and right edges
 #   follows from where it is entered (the free space of the box is convex);
-# - a box of at most BOUNDARY_RULE_MAX columns and rows whose top and right edges are each
-#   free in one interval (or not at all) often has its exits decided by its boundary
-#   alone (boundary_exits!, the pruning rules of Bringmann, Künnemann and Nusser);
+# - an exit side of a box (its top or right edges) whose free part is one run, all of it
+#   reachable from where the box is entered, is decided by the side alone (side_exit, the
+#   pruning rules of Bringmann, Künnemann and Nusser);
 # - a box of at most SWEEP_CELLS cells is swept cell by cell, as in decide_column!;
 # - otherwise it is split in two: where the scan of a side found an obstruction (where a
 #   run of its free intervals ends), or else across its longer side (or the side whose
@@ -453,8 +453,10 @@ halves(r::UnitRange{Int}) = (m = (first(r) + last(r)) >> 1; (first(r):m, (m+1):l
 )
     need, rt, rr, tested = box.need, box.top, box.right, box.tested
     bin, lin = box.bot_in, box.left_in
-    bt = first(cols) < sc <= last(cols) ? sc : 0
-    br = first(rows) < sr <= last(rows) ? sr : 0
+    # (With the switch :split_hints off, in the experiments, no obstruction is used.)
+    hint = xp_use(:split_hints)
+    bt = (hint && first(cols) < sc <= last(cols)) ? sc : 0
+    br = (hint && first(rows) < sr <= last(rows)) ? sr : 0
     if cuts_columns(need, (bt, br), length(cols), length(rows))
         c1, c2 = bt > 0 ? (first(cols):(bt-1), bt:last(cols)) : split_range(bs.tp, u, cols)
         one = Part((need & NEED_TOP) | NEED_RIGHT, rt, SCAN_NONE, tested, bin, lin)

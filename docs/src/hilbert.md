@@ -53,7 +53,7 @@ only through a few primitives, and each of them has a version for virtual points
   formula for the area of the triangle `abc` (accurate for needle-like triangles); the
   interval is then `t0 ± sqrt(r² - h²) / |ab|`, its ends decided by the squared
   distances of `a` and `b` themselves, as for coordinates;
-- the pieces of the curves for the box search and the far-vertex test are described by
+- the pieces of the curves for the box search are described by
   `SausageTree`, whose tests need only distances (a bounding box needs coordinates);
   the radius of a sausage, the largest distance from a vertex of the piece to the
   segment joining its ends, is computed from squared distances as well;

@@ -26,6 +26,9 @@
 # Experiment scripts for the paper, kept locally only
 /examples/benchmarks/paper/
 
+# The paper (LaTeX sources, figures and tables), kept locally only
+/paper/
+
 # Editor autosave and lock files
 \#*#
 .#*

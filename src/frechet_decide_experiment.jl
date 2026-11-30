@@ -1,5 +1,5 @@
-# Switches and counters of frechet_c_decide_exact, for the ablation experiments of
-# examples/benchmarks/paper/ablation.jl. In the library they are off: `xp_on()` is false,
+# Switches and counters of frechet_c_decide_exact, for ablation experiments
+# (local scripts, not in the repository). In the library they are off: `xp_on()` is false,
 # so the compiler removes every use, and the decider is unchanged. A script turns them
 # on with `@eval FrechetDist xp_on() = true` (the methods that use them are recompiled),
 # then turns parts of the decider off with `xp_set!` and reads the counters with
@@ -24,6 +24,7 @@ const XP_SWITCHES = (
     :boundary_rule,   # box exits from single free runs on its sides
     :arc_skip,        # skip runs of segments by arc length in the boundary rule
     :one_side_split,  # a box that must give one exit side is cut across it
+    :split_hints,     # split a box where its side's run breaks or the line across is blocked
 )
 
 # The counters: which test settled a decision (`by_*`, one per call of

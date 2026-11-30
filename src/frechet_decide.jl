@@ -194,17 +194,16 @@ Most queries are settled sooner, by tests that are exact as well:
 
 - the endpoint distances, and an upper bound (the endpoint distance plus the widths of
   the curves);
-- greedy monotone walks through pairs of vertices, one step at a time or by adaptive
-  steps over pieces of the curves that lie in balls within `r` of each other, and, in
-  dimension 6 and up, over pieces close (in the Fréchet distance) to segments whose
-  ends are within `r` (a "yes");
-- a vertex of one curve with no point of the other within `r`, found by a descent of a
-  tree of the pieces of the curve (a "no");
-- decisions on simplifications of the curves, which settle the query when the
-  simplified curves are far enough from `r`;
-- in the free-space search, a recursive decomposition of the diagram into boxes:
-  a box whose two curve pieces are all within `r` of each other is settled through its
-  boundary, and a box that nothing enters is skipped.
+- greedy monotone walks by adaptive steps over pieces of the curves that lie in balls
+  within `r` of each other, on one curve at a time and on both at proportional rates,
+  and, in dimension 6 and up, over pieces close (in the Fréchet distance) to segments
+  whose ends are within `r` (a "yes");
+- a vertex of one curve with no point of the other within `r`, tried from where the
+  first walk stopped (a "no");
+- in the free-space search, a recursive decomposition of the diagram into boxes, each
+  split in two: a box that nothing enters is skipped, a box whose two curve pieces are
+  all within `r` of each other is settled through its boundary, and an exit side whose
+  free part is one run, all of it reachable, is settled from the side alone.
 
 The pieces of the curves are described by `tree`: `LazyBoxTree` (their bounding boxes,
 computed as the search needs them), `BoxTree` (the same, all computed first), or

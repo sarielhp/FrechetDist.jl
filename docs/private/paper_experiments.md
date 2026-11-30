@@ -46,7 +46,9 @@ Turn off one component at a time and measure the slowdown on the BKN query sampl
 | `arc_skip` | skipping runs by arc length |
 | `skip_unentered` | skipping boxes that nothing enters |
 | `full_box` | a box whose curve pieces are all within r, from the trees |
-| `leaf_full` | a leaf box whose vertices are all within r |
+| `leaf_full` | a leaf box whose vertices are all within r (removed) |
+| `one_side_split` | a box that must give one exit side is cut across it |
+| `split_hints` | split a box at the obstruction its sides show (added 2026-11-30) |
 
 Also: how many queries each filter settles (the first one that answers), by dataset
 and by distance from the threshold. This table is the core of the paper.
@@ -573,3 +575,40 @@ known ones), the port's counters equal Julia's on the 12,000 sample queries.
   results were seen, so they are no longer held out, and the claim was dropped from the
   docs and the paper altogether: Porto and Mopsi are two more sets. The 1fe8ace results
   are kept as `archive/fd_cpp_results/1fe8ace_before_ov_fix/` (local, not tracked) (`heldout/` is now `queries/`).
+
+## Ablation on HEAD (2026-11-30)
+
+`examples/benchmarks/paper/ablation.jl` at 2825fc3 plus the new switch `:split_hints`
+(split at the obstruction), all 40 files per dataset, AMD machine; three runs (the
+first hit the 10-minute limit during `-boundary_rule`): `output/paper/ablation_head`,
+`_head2`, `_head3` (local). Time over the instrumented `all` (0.055 / 0.067 / 0.233 s;
+pristine is 0.89 / 0.83 / 0.89 of it):
+
+| Off | sigspatial | characters | geolife |
+|---|--:|--:|--:|
+| box_far | 0.98 | 0.98 | 0.99 |
+| upper_bound | 0.99 | 0.97 | 1.00 |
+| single_steps (walk on one curve) | 1.27 | 1.16 | 1.16 |
+| ball_walk (both walks) | 1.81 | 1.96 | 1.41 |
+| far_vertex | 1.15 | 1.21 | 1.14 |
+| box_search (banded sweep) | 8.90 | 3.45 | 131 |
+| skip_unentered | 3.79 | 2.57 | 86 |
+| boundary_rule (exits by their side) | 10.96 | 4.05 | 158 |
+| arc_skip (balls in the scans) | 1.77 | 1.50 | 3.58 |
+| split_hints | 1.08 | 1.03 | 1.56 |
+| one_side_split | 1.07 | 1.07 | 1.03 |
+
+`vertex_walk`, `simplify`, `sausage_walk` and `full_box` do nothing on this data at HEAD.
+Without the split hints, geolife visits 1.27 M boxes instead of 0.62 M. Checked against
+BKN's source: the side rule (with the segment across), exits computed only when needed,
+side intervals passed to the parts, empty-input skipping and box shrinking are all in
+`FrechetLight`; BKN split at the middle and recurse to single cells. Ours: the split
+hints, the one-side split, the 64-cell leaves. Below dimension 64 the decider reads none
+of the boxes of the trees.
+
+All three changes undone (`SWEEP_CELLS = 1` by a temporary edit, both split switches off;
+`output/paper/ablation_bknpolicy`): 0.064 / 0.075 / 0.397 s against `all` 0.055 / 0.067 /
+0.233 s (1.16 / 1.12 / 1.70). Single-cell leaves alone (pristine): 0.048 / 0.058 / 0.227
+against 0.049 / 0.056 / 0.207. Against the port's speedup over BKN on the sample (1.96 /
+1.18 / 1.74, Ryzen): the changes explain geolife, not sigspatial; the rest is
+implementation, not isolated.

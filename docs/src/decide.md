@@ -37,36 +37,39 @@ as well, in this order:
    their bounding boxes), the answer is yes; so it is if the endpoint distance plus
    the widths of the two curves (the Fréchet distance of each to the segment joining
    its ends) is at most `r`.
-2. **Greedy walks** (prove "yes"). A monotone walk through pairs of vertices, each
-   step to the closest of the next pairs, stays within `r` all the way: then so does
-   the linear interpolation between them. A second walk takes adaptive steps over
-   pieces of the curves that lie in balls within `r` of each other, and, from
-   dimension 6 on, a third over pieces close (in the Fréchet distance) to segments
-   whose ends are within `r`: two long, nearly straight runs are matched in one step.
-3. **A far vertex** (proves "no"). A vertex of one curve with no point of the other
-   within `r`, found by a descent of a tree of the pieces of the other curve; a few
-   vertices spread along each curve are tried.
-4. **Simplifications.** The curves are simplified with error `w` (a vertex is kept
-   when it is farther than `w` from the last kept one), from `w = r/8` down, while a
-   simplification keeps at most an eighth of the vertices. If the simplified curves
-   are within `r - 2w`, the answer is yes; if they are farther than `r + 2w`, no.
-5. **The free space, by boxes.** The diagram is split recursively into boxes, in four
-   when square and in two across the longer side otherwise. A box that nothing enters
-   is skipped. A box whose two pieces of curve lie within `r` of each other (or all
-   farther apart) is free (or blocked) as a whole, and is settled through its
-   boundary. A box of at most 256 columns and rows whose top and right edges are each
-   free in one interval is often settled from its boundary alone: these are the
-   pruning rules of Bringmann, Künnemann and Nusser, here with the free intervals
-   found by skipping along the curves by arc length (a run of segments that is
-   certainly within, or certainly beyond, `r` of a point is skipped in one step).
-   Boxes of at most 8 × 8 cells are swept cell by cell.
+2. **Greedy walks** (prove "yes"). Walks through pairs of pieces of the two curves that
+   lie in balls within `r` of each other (a ball around a piece is found from its arc
+   length): a monotone walk that stays within `r` all the way shows the answer is
+   yes. The first walk advances one curve at a time, the second both at proportional
+   rates, with step lengths that double after a success and halve after a failure (the
+   walks `adaptiveGreedy` and `adaptiveSimultaneousGreedy` of Bringmann, Künnemann and
+   Nusser). From dimension 6 on, a third walk steps over pieces close (in the Fréchet
+   distance) to segments whose ends are within `r`: two long, nearly straight runs are
+   matched in one step.
+3. **A far vertex** (proves "no"). Between the two walks, a vertex of one curve with no
+   point of the other within `r`: the vertices are tried from where the first walk
+   stopped, at offsets growing by a factor 1.5, and the other curve is scanned by
+   pieces, skipping those whose ball is too far (as in BKN's filters).
+4. **The free space, by boxes.** The diagram is split recursively into boxes, each in
+   two: where the scan of a side found its free run broken, or else across the longer
+   side (or the side whose exits alone are needed). A box that nothing enters is
+   skipped. A box whose two pieces of curve lie within `r` of each other is free as a
+   whole, and is settled through its boundary. Otherwise each exit of the box that is
+   needed (its top edges, its right edges, or, at the end of the diagram, either) is
+   decided from its side alone when it can be: when the free part of the side is one
+   run, all of it reachable from where the box is entered, which is checked by the
+   segment across the box from the start of the run (the pruning rules of Bringmann,
+   Künnemann and Nusser). The runs and the segments across are found by skipping along
+   the curves by arc length (a run of segments that is certainly within, or certainly
+   beyond, `r` of a point is skipped in one step), and what a box learns of its sides is
+   passed to its parts. Boxes of at most 64 cells are swept cell by cell.
 
 All of it takes O(n + m) memory. The worst case is still O(n m d): a query close to
 the distance between curves that wander within `r` of each other.
 
 ### Pieces of curves: boxes and sausages
 
-The box search and the far-vertex test describe pieces of the curves (runs of
+The box search describes pieces of the curves (runs of
 segments, in a binary tree of 8-segment blocks) by a container:
 
 | Tree | A piece is described by | Default |
@@ -93,12 +96,13 @@ spaces](@ref)).
 
 ### Prepared curves
 
-`DecideCurve(P)` checks a curve once and stores its bounding box and width, so that the
-O(1) tests of the first step do not touch its vertices; the tree and the prefix lengths
-are built when a decision first needs them, and kept. Most decisions need little or
-none of the tree (on the benchmark below, building on demand does 10% to 27% of the
-work of building every tree up front). `DecideCurve(P, Tree; width = false)` skips the
-width (an O(n) pass); the bisection does that.
+`DecideCurve(P)` checks a curve once and stores its bounding box, its width and its
+prefix lengths (for the balls of the walks and scans), so that the O(1) tests of the
+first step do not touch its vertices; the tree is built when a decision first needs it,
+and kept. (Below dimension 64 the decider now reads none of the boxes of the tree: the
+scans of the box search step by the balls of the pieces, from the prefix lengths.)
+`DecideCurve(P, Tree; width = false)` skips the width (an O(n) pass); the bisection does
+that.
 
 ## The distance by bisection
 
