@@ -105,7 +105,7 @@ each reading the queries again and timing one pass per file, the mean per file s
 in each.)
 
 Operations on the sample (the port's counts are those of the Julia code; theirs from
-their code under callgrind, `examples/benchmarks/paper/count_ops.rb`: free intervals in
+their code under callgrind: free intervals in
 `intersection_interval`, other distances in `dist_sqr`, not counting those inside the
 free intervals, in `smallDistanceAt` or of the prefix lengths). They count every cell
 they reach as a box; the port counts a swept leaf (up to 64 cells) as one box, and its

@@ -55,14 +55,6 @@ to `output/`.
 | `examples/benchmarks/direct_test.jl` | Times the algorithms on two curve files: `output/julia_results.csv` and its LaTeX tables |
 | `examples/benchmarks/table_latex.jl` | The LaTeX tables of `direct_test.jl` |
 | `examples/benchmarks/csv2latex.jl` | A CSV file as a LaTeX table |
-| `examples/benchmarks/paper/ablation.jl` | Ablation of `frechet_c_decide_exact` on the decider sample of `cpp_compare/`: the time with parts of the decider turned off, which test settles each query, and the work of the free-space search. Its switches and counters are in `src/frechet_decide_experiment.jl`, compiled out of the library |
-| `examples/benchmarks/paper/summarize_ablation.rb` | The tables of `ablation.jl` (Markdown) |
-| `examples/benchmarks/paper/bkn_sample.jl` | Reads that sample of queries, for `ablation.jl` and `per_query.jl` |
-| `examples/benchmarks/paper/per_query.rb` | Per-query profiles of the C++ decider and of `frechet_c_decide_exact` on that sample: builds `bkn_profile.cpp`, runs it and `per_query.jl` |
-| `examples/benchmarks/paper/bkn_profile.cpp` | The C++ decider of Bringmann, Künnemann and Nusser query by query: which test settles each query, its time and its boxes (their code unchanged) |
-| `examples/benchmarks/paper/per_query.jl` | The same for `frechet_c_decide_exact` |
-| `examples/benchmarks/paper/compare_profiles.rb` | Compares the two profiles query by query |
-| `examples/benchmarks/paper/count_ops.rb` | Counts the operations of both deciders on the same queries (free intervals, distances, boxes): the C++ code under callgrind, `frechet_c_decide_exact` with its counters |
 
 `examples/datasets/`: data for the examples.
 

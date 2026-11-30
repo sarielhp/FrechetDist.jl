@@ -118,8 +118,6 @@ NOT_RUN = {
   'examples/benchmarks/reproduce.rb (and frog/, datasets/movebank_splice.jl, which it runs)' =>
     'downloads gigabytes and runs for about an hour; reproduce.rb --quick checks it (docs/src/reproduce.md)',
   'examples/webpage/deploy_gallery.rb' => 'publishes the gallery on GitHub Pages',
-  'examples/benchmarks/paper/ (ablation.jl, per_query.rb and the scripts they run)' =>
-    'experiments for a paper: minutes each, on the decider data of reproduce.rb',
   'example_higher/download.rb, download_hydraulic.rb, prepare_*.rb' => 'download data',
   'example_higher/fred_curves.py, fred_hydraulic.py' => 'need the Fred Python package'
 }.freeze

@@ -23,6 +23,9 @@
 # Local scripts (publishing the examples web page)
 /scripts/
 
+# Experiment scripts for the paper, kept locally only
+/examples/benchmarks/paper/
+
 # Editor autosave and lock files
 \#*#
 .#*
