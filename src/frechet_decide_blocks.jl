@@ -13,7 +13,11 @@
 # - a box of at most SWEEP_CELLS cells is swept cell by cell, as in decide_column!;
 # - otherwise it is split in two: where the scan of a side found an obstruction (where a
 #   run of its free intervals ends), or else across its longer side (or the side whose
-#   exits alone are needed, see cuts_columns), at a node of the tree.
+#   exits alone are needed, see cuts_columns), at a node of the tree;
+# - a search whose work exceeds SEARCH_WORK times the cells, or whose recursion exceeds
+#   SEARCH_DEPTH splits, gives up, and the plain sweep decides (see SearchState): a zigzag
+#   against a short curve otherwise makes the search quadratic in its length, and its
+#   recursion overflow the stack.
 #
 # (A box that is entered has a free point on its boundary, so it is never empty: there is
 # no test for boxes whose pieces are apart.) Free boxes take time proportional to their
@@ -22,7 +26,8 @@
 #
 # The test has a relative margin of 1e-9, so a box is free only when the cell by cell
 # computation would give every free interval (0, 1) as well: the answers are those of
-# decide_free_space(::PointSpace, r_sq).
+# decide_free_space(::PointSpace, r_sq), up to the rounding of the free intervals (they
+# can differ only when r is within rounding of the distance).
 #
 # Throughout, `left[j]` holds the reachable part of the left edge of the first
 # unprocessed cell of row j, and `bot[i]` that of the bottom edge of the first
@@ -225,13 +230,34 @@ end
 # Künnemann and Nusser reuses its vectors: no allocation (so no garbage collection), and
 # the memory of the last search, likely still in cache. A search runs to its end without
 # yielding, so the task's searches never overlap.
+#
+# `work` adds up the sides of the boxes visited (each costs at most about that many
+# distances, d coordinates each), and `depth` counts the splits on the recursion stack.
+# The search gives up (`gave_up`) once the work exceeds `budget` (SEARCH_WORK times the
+# cells, see search_state) or the depth SEARCH_DEPTH, and the plain sweep decides
+# instead: so a search takes O(n m d) time whatever the free space, and its recursion
+# stays well within the stack of a task.
 mutable struct SearchState
     left::Vector{NTuple{2,Float64}}
     bot::Vector{NTuple{2,Float64}}
     corner::Int
+    work::Int
+    budget::Int
+    depth::Int
+    gave_up::Bool
 end
 
-SearchState() = SearchState(NTuple{2,Float64}[], NTuple{2,Float64}[], 0)
+SearchState() = SearchState(NTuple{2,Float64}[], NTuple{2,Float64}[], 0, 0, 0, 0, false)
+
+"""The work budget of a box search per cell of the diagram (see SearchState). On the
+decider benchmark of Bringmann, Künnemann and Nusser and the pairs of Conradi, van der Hoog
+and Rotenberg (thresholds d (1 ± 2^l), l = -22..2), no search uses half of it."""
+const SEARCH_WORK = 16
+
+"""The most splits on the recursion stack of a box search (see SearchState). The stack of a
+task overflows at about 2,800; on the benchmarks of SEARCH_WORK the deepest search reaches
+859 (geolife)."""
+const SEARCH_DEPTH = 1000
 
 # The recursive decomposition of one decision. Boxes of at most `leaf` cells are swept
 # cell by cell.
@@ -323,6 +349,7 @@ function box_exits!((left, bot), bs::BoxSweep, (u, cols), (v, rows), part::Part)
     # Not processed: its edges hold its entries.
     (need == 0 || isempty(cols) || isempty(rows)) &&
         return edge_clip(part.bot_in, cols), edge_clip(part.left_in, rows)
+    over_budget!(bs.state, length(cols) + length(rows)) && return NO_EDGES, NO_EDGES
     xp_add!(:boxes)
     cols, rows, (from, bin, lin) = box_entry(left, bot, cols, rows, part)
     isempty(cols) && return NO_EDGES, NO_EDGES  # its exits are as empty as its entries
@@ -355,6 +382,14 @@ function box_exits!((left, bot), bs::BoxSweep, (u, cols), (v, rows), part::Part)
     done & NEED_TOP != 0 && (bin = write_run!(bot, cols, rt, bin))
     done & NEED_RIGHT != 0 && (lin = write_run!(left, rows, rr, lin))
     return bin, lin
+end
+
+# Adds `w` to the work of the search; whether it has given up (see SearchState).
+function over_budget!(st::SearchState, w::Int)::Bool
+    st.gave_up && return true
+    st.work += w
+    st.work > st.budget && (st.gave_up = true)
+    return st.gave_up
 end
 
 # The part of the box after its empty entries, the sides it is entered through
@@ -443,8 +478,21 @@ halves(r::UnitRange{Int}) = (m = (first(r) + last(r)) >> 1; (first(r):m, (m+1):l
 # box.left_in: unchanged until they are processed, as the first part writes only the
 # middle edges and its exits); the entries of the second part on the middle edges are
 # those that the first returns. Returns the edges of bot[cols] and left[rows] that may
-# then be nonempty, as box_exits!.
-@inline function split_exits!(
+# then be nonempty, as box_exits!. Gives up the search past SEARCH_DEPTH splits on the
+# stack (see SearchState).
+@inline function split_exits!(lb, bs::BoxSweep, uc, vr, bx)
+    st = bs.state
+    if st.depth >= SEARCH_DEPTH
+        st.gave_up = true
+        return NO_EDGES, NO_EDGES
+    end
+    st.depth += 1
+    edges = split_parts!(lb, bs, uc, vr, bx)
+    st.depth -= 1
+    return edges
+end
+
+@inline function split_parts!(
     (left, bot),
     bs::BoxSweep,
     (u, cols),
@@ -476,8 +524,8 @@ end
 # Whether split_exits! cuts the columns of a box (nc columns, nr rows) rather than its
 # rows: at the column bt or the row br where an obstruction suggests (0: none; the one
 # across the longer side when both do); without one, across the longer side, except that
-# a box that must give the exits of one side only (`need`) is cut across that side when
-# it is not more than SPLIT_ONE_SIDE times longer: then each part gives one side too,
+# a box that must give the exits of one side only (`need`) is cut parallel to that side
+# when that side is at most SPLIT_ONE_SIDE times as long as the other: then each part gives one side too,
 # where the other cut has one part give both (its exits and the middle edges).
 # (With the switch :one_side_split off, in the experiments, always across the longer side.)
 function cuts_columns(need::Int, (bt, br), nc::Int, nr::Int)::Bool
@@ -641,65 +689,6 @@ open_run((k0, k1, e0, e1)::Run, b::Int) =
     xp_add!(:exits_line)
     return false, run, (0, jj - 1)
 end
-# The first vertex of the other curve where the segment across the box at the point t of
-# segment k of its side is not free (0 if it is free). Its last vertex, the point of the
-# side, is not checked: t is in the free interval of the side on segment k (the start of
-# its run, or an entry inside it), as the cells compute it.
-function line_across(t::Float64, k::Int, (x, yl, js, radii))::Int
-    # In bounds: k is a segment of x.
-    return @inbounds line_free((x[k], x[k+1], t), yl, (first(js)+1):last(js), radii)
-end
-
-# The first of the vertices y[js] farther than the radius from the point a + t (b - a), 0
-# if none (ly: the prefix lengths of y): decided by its squared distance to each, with a
-# margin far above its rounding (1e-9 of r^2, 1e-12 of |b - a|^2), and otherwise (or for
-# virtual points: point_dist_sq) by the free interval of the vertex on the segment, as
-# the cells compute it. Runs of vertices are skipped by the balls of their pieces
-# (piece_ball), with steps that double while the ball is within the radius and halve when
-# it is not, as in free_run (with the margins 1e-9 of r and 1e-11 of the length of y).
-# The radius is given squared and not, as (r_sq, r).
-function line_free(
-    (a, b, t),
-    (y, ly),
-    js::UnitRange{Int},
-    (r_sq, r)::NTuple{2,Float64},
-)::Int
-    dd = fp_dist_sq(a, b)
-    tol = 1.0e-9 * r_sq + 1.0e-12 * dd
-    # The balls must lie within sqrt(r^2 - tol); r - tol / r is at most that, and needs no
-    # square root (none is skipped when the margin exceeds r^2, for a segment ab far
-    # longer than r, nor when r = 0). In bounds: ly is not empty.
-    r_in = (r - tol / r) * (1.0 - 1.0e-9) - 1.0e-11 * @inbounds ly[end]
-    j, jend = first(js), last(js)
-    step = 1
-    while j <= jend
-        step = min(step, jend + 1 - j)
-        # In bounds: j + step - 1 <= jend, vertices of y.
-        mc, rad = @inbounds piece_ball(y, ly, j, j + step - 1)
-        h = point_dist_sq(a, b, t, mc)
-        s = r_in - rad
-        if s > 0.0 && h <= s * s
-            j, step = j + step, 2step
-        elseif step > 1
-            step >>= 1
-        else
-            # In bounds: j <= jend, a vertex of y.
-            line_point_free((a, b, t), @inbounds(y[j]), h, (r_sq, tol)) || return j
-            j, step = j + 1, 2
-        end
-    end
-    return 0
-end
-
-# Whether the point a + t (b - a), at squared distance h from the vertex c, is within the
-# radius of c: by h, with the margin tol, and otherwise (or when h is NaN: virtual
-# points) by the free interval of c on the segment ab, as the cells compute it.
-function line_point_free((a, b, t), c, h::Float64, (r_sq, tol))::Bool
-    h <= r_sq - tol && return true
-    h > r_sq + tol && return false
-    xp_add!(:boundary_intervals)
-    return in_interval(t, free_interval(c, a, b, r_sq))
-end
 
 # decide_free_space(PointSpace(p, q), r_sq) by boxes; n, m > 1 and the ends checked.
 # Boxes of at most `leaf` cells are visited cell by cell. `trees` are the trees of p and
@@ -719,6 +708,10 @@ function decide_free_space_blocks(p, q, r_sq::Float64, leaf::Int, trees = LazyBo
     all = NEED_TOP | NEED_RIGHT | NEED_EITHER
     root = Part(all, SCAN_NONE, SCAN_NONE, (0, 0), 1:kb, 1:kl)
     box_exits!((left, bot), bs, (1, 1:(n-1)), (1, 1:(m-1)), root)
+    if state.gave_up
+        xp_add!(:searches_gave_up)
+        return decide_free_space(s, r_sq)
+    end
     band = state.corner & NEED_RIGHT != 0 ? (1:(m-1)) : (1:0)
     return end_reached(left, band, state.corner & NEED_TOP != 0 ? bot[n-1] : FREE_EMPTY)
 end
@@ -731,6 +724,8 @@ function search_state(m1::Int, n1::Int)::SearchState
     reused_edges!(w.left, m1)
     reused_edges!(w.bot, n1)
     w.corner = NEED_TOP | NEED_RIGHT
+    w.work, w.depth, w.gave_up = 0, 0, false
+    w.budget = SEARCH_WORK * n1 * m1 + n1 + m1
     return w
 end
 

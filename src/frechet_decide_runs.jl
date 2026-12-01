@@ -1,6 +1,7 @@
 # The free runs of the sides of the boxes of the free-space search
 # (frechet_decide_blocks.jl): the free intervals of a point against the segments of a
-# curve, scanned by the balls of its pieces, and their reduction to one run (or more).
+# curve, scanned by the balls of its pieces, and their reduction to one run (or more);
+# and the scans of the segment across a box (line_across).
 
 # The squared distance from a + t (b - a) to c; NaN for points without coordinates
 # (virtual points), for which line_free then computes the free intervals.
@@ -232,4 +233,64 @@ function empty_edges!(e, ks::UnitRange{Int})
         e[k] = FREE_EMPTY
     end
     return nothing
+end
+
+# The first vertex of the other curve where the segment across the box at the point t of
+# segment k of its side is not free (0 if it is free). Its last vertex, the point of the
+# side, is not checked: t is in the free interval of the side on segment k (the start of
+# its run, or an entry inside it), as the cells compute it.
+function line_across(t::Float64, k::Int, (x, yl, js, radii))::Int
+    # In bounds: k is a segment of x.
+    return @inbounds line_free((x[k], x[k+1], t), yl, (first(js)+1):last(js), radii)
+end
+
+# The first of the vertices y[js] farther than the radius from the point a + t (b - a), 0
+# if none (ly: the prefix lengths of y): decided by its squared distance to each, with a
+# margin far above its rounding (1e-9 of r^2, 1e-12 of |b - a|^2), and otherwise (or for
+# virtual points: point_dist_sq) by the free interval of the vertex on the segment, as
+# the cells compute it. Runs of vertices are skipped by the balls of their pieces
+# (piece_ball), with steps that double while the ball is within the radius and halve when
+# it is not, as in free_run (with the margins 1e-9 of r and 1e-11 of the length of y).
+# The radius is given squared and not, as (r_sq, r).
+function line_free(
+    (a, b, t),
+    (y, ly),
+    js::UnitRange{Int},
+    (r_sq, r)::NTuple{2,Float64},
+)::Int
+    dd = fp_dist_sq(a, b)
+    tol = 1.0e-9 * r_sq + 1.0e-12 * dd
+    # The balls must lie within sqrt(r^2 - tol); r - tol / r is at most that, and needs no
+    # square root (none is skipped when the margin exceeds r^2, for a segment ab far
+    # longer than r, nor when r = 0). In bounds: ly is not empty.
+    r_in = (r - tol / r) * (1.0 - 1.0e-9) - 1.0e-11 * @inbounds ly[end]
+    j, jend = first(js), last(js)
+    step = 1
+    while j <= jend
+        step = min(step, jend + 1 - j)
+        # In bounds: j + step - 1 <= jend, vertices of y.
+        mc, rad = @inbounds piece_ball(y, ly, j, j + step - 1)
+        h = point_dist_sq(a, b, t, mc)
+        s = r_in - rad
+        if s > 0.0 && h <= s * s
+            j, step = j + step, 2step
+        elseif step > 1
+            step >>= 1
+        else
+            # In bounds: j <= jend, a vertex of y.
+            line_point_free((a, b, t), @inbounds(y[j]), h, (r_sq, tol)) || return j
+            j, step = j + 1, 2
+        end
+    end
+    return 0
+end
+
+# Whether the point a + t (b - a), at squared distance h from the vertex c, is within the
+# radius of c: by h, with the margin tol, and otherwise (or when h is NaN: virtual
+# points) by the free interval of c on the segment ab, as the cells compute it.
+function line_point_free((a, b, t), c, h::Float64, (r_sq, tol))::Bool
+    h <= r_sq - tol && return true
+    h > r_sq + tol && return false
+    xp_add!(:boundary_intervals)
+    return in_interval(t, free_interval(c, a, b, r_sq))
 end

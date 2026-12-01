@@ -212,9 +212,9 @@ description that needs only distances between points, so it does not grow with t
 dimension). The default, `nothing`, takes `LazyBoxTree` below dimension
 `SAUSAGE_TREE_DIM` (64) and `SausageTree` from it on (see `default_tree`).
 
-The answer is that of the plain sweep, up to rounding at the distance itself. The
-worst case, a query close to the distance between curves that wander within `r` of
-each other, is still O(n m d).
+The answer is that of the plain sweep, up to rounding at the distance itself. A box
+search that does more work than a constant times the cells (or recurses too deep) gives
+up to the plain sweep, so the worst case is O(n m d).
 
 `frechet_c_compute_exact` uses it to find the exact distance among the critical values.
 

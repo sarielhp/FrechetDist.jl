@@ -9,7 +9,11 @@ entry marked "old running times: see the archive" had its numbers moved there.
 
 v3.4.0 Release Notes
 ====================
-(not yet released; needs BasicCompGeometry 0.7.1)
+Needs BasicCompGeometry 0.7.1.
+
+Fixed:
+* The box search of `frechet_c_decide_exact` could take time quadratic in the length of a curve, and overflow the stack: a zigzag of 8001 vertices against a curve of 12 took 27 ms for 6001 vertices (the plain sweep: 0.46 ms) and overflowed at 8001. A search now gives up to the plain sweep once its work (the sides of the boxes it visits) exceeds 16 times the cells, or its recursion 1,000 splits (`SEARCH_WORK`, `SEARCH_DEPTH`), so the worst case is O(n m d); on the zigzag it takes 4.9 ms at 8001 vertices. No search gives up on the 897,000 queries of the benchmark of Bringmann, Künnemann and Nusser or on the pairs of Conradi et al. (the largest uses under half the budget, the deepest recursion 859 splits); the results are the same, bit for bit, and so is the speed.
+* Documentation: the steps of the greedy walks grow by half after a success (not double); a box that must give the exits of one side only is split parallel to that side; the box search agrees with the plain sweep up to the rounding of the free intervals.
 
 Added:
 * Curves in a Hilbert space known only through squared distances, such as the feature space of a kernel: `frechet_c_decide_exact`, `frechet_c_compute_bisect` and `frechet_c_compute_exact` take curves of virtual points of a BasicCompGeometry `HilbertSpace` (`vcurve(S, indices)`; the space caches every squared distance it computes). The decision uses `SausageTree`, whose tests need only distances; the free intervals come from the squared distances (the law of cosines, and Kahan's formula for the distance to a line, with a lower bound for segments much shorter than the distances to them). The exact distance on virtual curves is the smallest `Float64` the decision procedure accepts, by bisection (critical values would need positions on short segments, which squared distances do not give accurately). Results agree with the same computations on coordinates up to rounding (on random curves: bisection at rtol 1e-14 within 8.4e-15 relative, the exact distance within 1.8e-15; on curves with near-duplicate vertices, within about the length of the shortest segment). New manual page "Curves in Hilbert spaces", with an action recognition experiment on the 2391 KTH videos (`example_higher/prepare_kth_all.rb`, `kth_classify.jl`, `hilbert_timing.jl`, `hilbert_accuracy.jl`).

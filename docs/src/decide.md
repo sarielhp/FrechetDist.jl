@@ -41,7 +41,7 @@ as well, in this order:
    lie in balls within `r` of each other (a ball around a piece is found from its arc
    length): a monotone walk that stays within `r` all the way shows the answer is
    yes. The first walk advances one curve at a time, the second both at proportional
-   rates, with step lengths that double after a success and halve after a failure (the
+   rates, with step lengths that grow by half after a success and halve after a failure (the
    walks `adaptiveGreedy` and `adaptiveSimultaneousGreedy` of Bringmann, Künnemann and
    Nusser). From dimension 6 on, a third walk steps over pieces close (in the Fréchet
    distance) to segments whose ends are within `r`: two long, nearly straight runs are
@@ -52,7 +52,7 @@ as well, in this order:
    pieces, skipping those whose ball is too far (as in BKN's filters).
 4. **The free space, by boxes.** The diagram is split recursively into boxes, each in
    two: where the scan of a side found its free run broken, or else across the longer
-   side (or the side whose exits alone are needed). A box that nothing enters is
+   side (or parallel to the side whose exits alone are needed). A box that nothing enters is
    skipped. A box whose two pieces of curve lie within `r` of each other is free as a
    whole, and is settled through its boundary. Otherwise each exit of the box that is
    needed (its top edges, its right edges, or, at the end of the diagram, either) is
@@ -64,8 +64,12 @@ as well, in this order:
    beyond, `r` of a point is skipped in one step), and what a box learns of its sides is
    passed to its parts. Boxes of at most 64 cells are swept cell by cell.
 
-All of it takes O(n + m) memory. The worst case is still O(n m d): a query close to
-the distance between curves that wander within `r` of each other.
+All of it takes O(n + m) memory. The box search alone can be slower than the plain
+sweep: on a zigzag of n vertices against a curve of 12, each split peels off two columns
+and the search takes time quadratic in n, with recursion n / 2 deep. So a search gives
+up once its work (the sides of the boxes it visits) exceeds 16 times the cells, or its
+recursion 1,000 splits, and the plain sweep decides: the worst case is O(n m d). On the
+benchmarks of this page no search gives up.
 
 ### Pieces of curves: boxes and sausages
 
@@ -254,6 +258,7 @@ one thread, AMD Ryzen 7 5700G, the minimum of three timed runs:
 
 The sausages keep the search effective in high dimensions. On the 780 pairs of 40
 video clips in ℝ^1200 (KTH actions at 40 × 30 pixels), the bisection takes 14.6 s in
-all; on the 66 pairs of 12 clips in ℝ^19200 (160 × 120 pixels), 62.5 s. In a Hilbert
-space with cached distances it is 4.7 and 14.0 times faster (see [Curves in Hilbert
+all; on the 66 pairs of 12 clips in ℝ^19200 (160 × 120 pixels), 62.5 s. The same
+curves as curves of a Hilbert space, each distance between frames computed once and
+cached, take 4.7 and 14.0 times less than on the coordinates (see [Curves in Hilbert
 spaces](@ref)).

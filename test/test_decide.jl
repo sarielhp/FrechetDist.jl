@@ -122,6 +122,35 @@ end
     @test mismatches == 0
 end
 
+# A zigzag against a short curve: the free part of the top side breaks every two
+# columns, so each split peels two columns off and the search alone takes time quadratic
+# in n, with recursion n / 2 deep (a stack overflow at n = 8001 before the work budget).
+function zigzag_pair(n)
+    pt(x, y) = Point{2,Float64}(x, y)
+    p = [pt(0.0, -0.9)]
+    for k in 2:(n-2)
+        push!(p, iseven(k) ? pt(-0.75, 0.0) : pt(0.75, 0.0))
+    end
+    push!(p, pt(0.6, -1.6), pt(0.0, 0.9))
+    q = [pt(0.0, y) for y in range(-1.5, 0.1; length = 10)]
+    push!(q, pt(-0.45, 0.35), pt(-0.9, 0.6))
+    return p, q
+end
+
+@testset "the box search gives up to the plain sweep on a zigzag" begin
+    p, q = zigzag_pair(8001)
+    # Swapped, the free space is not pathological: the search finishes on its own.
+    for (a, b, gives_up) in ((p, q, true), (q, p, false))
+        sweep = FrechetDist.decide_free_space(FrechetDist.PointSpace(a, b), 1.0)
+        @test FrechetDist.decide_free_space_blocks(a, b, 1.0, FrechetDist.SWEEP_CELLS) ==
+              sweep
+        state = task_local_storage()[FrechetDist.SearchState]
+        @test state.gave_up == gives_up
+        @test state.depth == 0
+        @test frechet_c_decide_exact(PntSeq(a), PntSeq(b), 1.0) == sweep
+    end
+end
+
 @testset "the greedy walks and the far-vertex test are never wrong" begin
     # (the ball and sausage walks; the far-vertex test from the start and the middle)
     FD = FrechetDist

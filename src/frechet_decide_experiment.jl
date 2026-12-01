@@ -23,7 +23,7 @@ const XP_SWITCHES = (
     :full_box,        # settle a box whose pieces are all within r (sausage trees)
     :boundary_rule,   # box exits from single free runs on its sides
     :arc_skip,        # skip runs of segments by arc length in the boundary rule
-    :one_side_split,  # a box that must give one exit side is cut across it
+    :one_side_split,  # a box that must give one exit side is cut parallel to it
     :split_hints,     # split a box where its side's run breaks or the line across is blocked
 )
 
@@ -41,6 +41,7 @@ const XP_COUNTERS = (
     :by_free_space,
     :simplify_rounds,      # rounds of decisions on simplifications
     :searches,             # free-space searches (all)
+    :searches_gave_up,     # searches over budget, decided by the plain sweep
     :cells,                # cells whose exits were computed
     :boundary_intervals,   # free intervals computed by the boundary rule
     :boxes,                # boxes visited
