@@ -2,7 +2,7 @@
 #
 #   ruby examples/benchmarks/cpp_compare/fd_cpp/summarize.rb output/cpp_compare/fd_cpp/csv
 #   julia --project=examples examples/benchmarks/cpp_compare/fd_cpp/plot.jl \
-#       output/cpp_compare/fd_cpp/csv docs/src/assets
+#       output/cpp_compare/fd_cpp/csv docs/src/assets [svg|pdf]
 #
 # decider_speedup.svg: the speedup over BKN per dataset and machine, the C++ port and the
 # Julia package side by side (log scale; the band is within 10%, about even); Berlin and
@@ -22,6 +22,22 @@ const GROUP =
 # Sets whose whole pass takes under 0.2 ms (tens of ns per query): below what the timing
 # resolves, so left out of the figure (they are in the tables).
 const TOO_SHORT = ("berlin", "unid")
+
+# The sets of Conradi et al. capitalized, those of BKN in lower case (so geolife is BKN's
+# and Geolife theirs), Porto and Mopsi capitalized, as in the tables of the paper.
+const SET_NAMES = Dict(
+    "athens" => "Athens",
+    "berlin" => "Berlin",
+    "chicago" => "Chicago",
+    "drifter" => "Drifter",
+    "geolife" => "Geolife",
+    "pigeons" => "Pigeons",
+    "unid" => "UniD",
+    "ov" => "OV",
+    "porto" => "Porto",
+    "mopsi" => "Mopsi",
+)
+set_name(set, group) = group == "sample" ? set : get(SET_NAMES, set, set)
 
 function read_csv(path)
     lines = readlines(path)
@@ -67,7 +83,7 @@ function speedup_panel(rows, code, title, labels)
     return p
 end
 
-lbl(r) = "$(r["set"]) ($(GROUP[r["group"]]))"
+lbl(r) = "$(set_name(r["set"], r["group"])) ($(GROUP[r["group"]]))"
 
 function speedup_figure(rows, out)
     rows = filter(r -> !(r["set"] in TOO_SHORT), rows)
@@ -119,19 +135,20 @@ function delta_figure(rows, out)
             markershape = shape,
             markersize = 5,
             markerstrokewidth = 0,
-            label = "$name, $set",
+            label = "$name, $(SET_NAMES[set])",
         )
     end
     savefig(p, out)
 end
 
-function main(csv, out)
+# `ext`: the format of the figures (svg for the manual, pdf for the paper).
+function main(csv, out, ext = "svg")
     mkpath(out)
     speedup_figure(
         read_csv(joinpath(csv, "speedups.csv")),
-        joinpath(out, "decider_speedup.svg"),
+        joinpath(out, "decider_speedup.$ext"),
     )
-    delta_figure(read_csv(joinpath(csv, "delta.csv")), joinpath(out, "decider_delta.svg"))
+    delta_figure(read_csv(joinpath(csv, "delta.csv")), joinpath(out, "decider_delta.$ext"))
 end
 
-main(ARGS[1], ARGS[2])
+main(ARGS...)
