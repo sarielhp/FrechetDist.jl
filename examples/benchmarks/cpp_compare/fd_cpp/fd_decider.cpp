@@ -1068,11 +1068,23 @@ double box_far_sq(Curve const& A, Curve const& B)
 
 } // namespace
 
+// width_rounding (frechet_decide.jl): the widths round to ulps of the coordinates, so the
+// upper bound adds 4 sqrt(d) eps times the largest coordinate of each curve, computed only
+// when the bound passes without it.
+static double width_rounding(Curve const& A)
+{
+	double m = std::max(std::max(std::abs(A.lo[0]), std::abs(A.lo[1])), std::max(std::abs(A.hi[0]), std::abs(A.hi[1])));
+	return 4.0 * std::numeric_limits<double>::epsilon() * std::sqrt(2.0) * m;
+}
+
 __attribute__((noinline)) bool Decider::close_ends(Curve const& A, Curve const& B, double r, double e)
 {
 	double r_sq = r * r;
 	if (box_far_sq(A, B) * (1 + 1e-9) <= r_sq) { return true; }
-	if (A.n >= 2 && B.n >= 2 && (A.width + B.width + std::sqrt(e)) * (1 + 1e-12) <= r) { return true; }
+	if (A.n >= 2 && B.n >= 2) {
+		double u = A.width + B.width + std::sqrt(e);
+		if (u * (1 + 1e-12) <= r && (u + width_rounding(A) + width_rounding(B)) * (1 + 1e-12) <= r) { return true; }
+	}
 	return decide_simplified(A, B, r);
 }
 
