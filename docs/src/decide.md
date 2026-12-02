@@ -70,9 +70,11 @@ and the search takes time quadratic in n, with recursion n / 2 deep. So a search
 up once its work (the sides of the boxes it visits) exceeds 16 times the cells, or its
 recursion 1,000 splits, and the plain sweep decides: the worst case is O(n m d). On the
 benchmarks of this page no search gives up. The constant is not small: on the zigzag the
-decision takes about 7.5 times as long as the plain sweep in the plane, and 20 to 80
-times as long in ℝ^64 (n from 4001 to 32001; the ratio grows with n although the work
-counted stays within the budget, likely from memory access, which was not isolated).
+decision takes 7.4 to 8.2 times as long as the plain sweep in the plane, and 50 to 54
+times as long in ℝ^64 for n from 1001 to 8001, 69 times at n = 16001 (version 3.4.2,
+`examples/benchmarks/paper/zigzag.jl`). The operations are the same as in the plane and
+linear in n; the jump at the largest n is likely from memory access, which was not
+isolated.
 
 ### Pieces of curves: boxes and sausages
 

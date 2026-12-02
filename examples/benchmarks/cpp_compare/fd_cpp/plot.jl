@@ -107,7 +107,7 @@ end
 
 function delta_figure(rows, out)
     p = plot(;
-        xlabel = "δ (the query distance is d*(1 ± δ))",
+        xlabel = "δ (the threshold is r*(1 ± δ))",
         ylabel = "BKN time / port time",
         xticks = ([10, 14, 18, 22], ["2⁻¹⁰", "2⁻¹⁴", "2⁻¹⁸", "2⁻²²"]),
         ylims = (1.0, 2.0),
