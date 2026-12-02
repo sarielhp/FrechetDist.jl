@@ -7,6 +7,12 @@ from one-off measurements that the benchmark script does not reproduce. The
 current, reproducible comparisons are in [Reproducing the benchmarks](@ref). An
 entry marked "old running times: see the archive" had its numbers moved there.
 
+v3.4.2 Release Notes
+====================
+Fixed:
+* `frechet_c_decide_exact`: the upper bound (endpoint distance plus the widths of the curves) could answer yes for r just below the distance on curves far from the origin (wrong at `d (1 - 1e-8)` with coordinates of 1e8, and at `d (1 - 1e-10)` at GPS-like scales): the widths round to ulps of the coordinates, not of the width. The bound now adds that error, 4 √d ε times the largest coordinate per curve. Results on the snapshots are unchanged, bit for bit.
+* Curves in a Hilbert space: on a segment much shorter than its distances to a vertex, the free interval could be empty although an end of the segment is within r; an end within r now always stays in the interval. With near-duplicate vertices the decider and the plain sweep on the same space now agree (they differed by up to 3.4e-9 relative); the documentation states the remaining limit against the coordinates (about 1e-9 relative, from the squared distances).
+
 v3.4.1 Release Notes
 ====================
 Fixed:

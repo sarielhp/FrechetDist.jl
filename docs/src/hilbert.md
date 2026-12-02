@@ -65,7 +65,7 @@ only through a few primitives, and each of them has a version for virtual points
   value as for coordinates: a critical value needs the position of a point on a
   segment, which the law of cosines, `t0 = (|ca|² + |ab|² - |cb|²) / (2 |ab|²)`, gives
   only to about `ε |ca|² / |ab|²`, useless on segments much shorter than the distances
-  to them (measured: errors as large as the segment), while the decisions stay right.
+  to them (measured: errors as large as the segment).
 
 So `frechet_c_decide_exact`, `frechet_c_compute_bisect` and `frechet_c_compute_exact`
 take virtual curves, and code written for them works on both kinds of curves.
@@ -86,14 +86,19 @@ true 0 comes out as about 1e-8 times it). The upper bounds the decision relies o
 radii of the sausages, the ball of a prepared curve) add margins for it, assuming the
 squared distances of the space are accurate to a relative 1e-11 of the largest one
 involved. Under that assumption a "yes" or "no" from a filter agrees with the plain
-sweep on the given distances, and the answer is that of the plain sweep up to rounding
-at the distance itself, as for coordinates. The assumption holds for
+sweep on the given distances, and the answer is that of the plain sweep on them up to
+rounding at the distance itself. The assumption holds for
 `HilbertSpace(points)` and for a `dist2` computed without cancellation, as the Gaussian
 one above; with the `kernel =` form, `k(x, x) + k(y, y) - 2k(x, y)` cancels when `x` and `y` are close, and
 small distances lose their relative accuracy (prefer `dist2` when it is available).
 Segments much shorter than the distances to them (near-duplicate vertices) make the
-triangle of the law of cosines meaningless; for them the free interval is decided by
-the lower bound `(|ca| + |cb| - |ab|) / 2` on the distance from `c` to the segment.
+triangle of the law of cosines meaningless. When neither end is within `r`, the
+interval is empty if the lower bound `(|ca| + |cb| - |ab|) / 2` on the distance from
+`c` to the segment exceeds `r`; an end within `r` is always kept in the interval.
+Otherwise the interval on such a segment is known only roughly: against the
+coordinates, the answer can then differ for radii within about 1e-9 of the distance,
+relative (measured on random walks with near-duplicate vertices: up to 2e-9, never at
+`(1 ± 1e-8) d`).
 
 Measured with `example_higher/hilbert_accuracy.jl`, on 200 pairs of random walks in
 ℝ^2 to ℝ^200 given as `HilbertSpace(points)`: the bisection at `rtol = 1e-14` agrees
@@ -103,8 +108,7 @@ on 135 of 200 pairs and within 1.8e-15 relative (8 ulps) on the others. In
 a Gaussian kernel, the decisions agree with the plain cell-by-cell sweep; on degenerate
 curves (collinear vertices, vertices on a grid, many vertices on one segment,
 near-duplicate vertices 1e-15 to 1e-6 apart) the decisions at `(1 ± 1e-6) d` agree
-with the coordinates, and the exact distance agrees to 1e-8 relative (the error is
-about the length of the shortest segment).
+with the coordinates, and the exact distance agrees to 1e-8 relative.
 
 **Costs.** A decision touches O(1) distances per cell of the free space it visits and
 O(n + m) for its filters; each is computed once by the distance function and then read

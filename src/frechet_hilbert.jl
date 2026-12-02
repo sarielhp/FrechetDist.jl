@@ -17,8 +17,11 @@
 # (a true 0 comes out as about 1e-8 times it). Upper bounds (the radii of the sausages,
 # the ball) add margins for it, assuming the squared distances of the space are accurate
 # to a relative SAUSAGE_MARGIN (1e-11) of the largest one involved. The decision is then
-# that of the exact algorithm on the given distances, up to rounding at the distance
-# itself, as for coordinates.
+# that of the plain sweep on the given distances, up to rounding at the distance itself.
+# Against the coordinates (or the exact distances) the free intervals of segments much
+# shorter than their distances to a vertex are only known to about sqrt(eps) of those
+# distances, so with near-duplicate vertices the answer can differ for radii within about
+# 1e-9 of the distance, relative (measured: up to 2e-9).
 
 const VCurve = GPntSeq{AnyDim,Float64,<:VPoint}
 
@@ -189,6 +192,10 @@ end
 # ends (the matching of scan_point), in place of frechet_width_approx.
 spine_width(p::AbstractVector{<:VPoint}) =
     length(p) <= 2 ? 0.0 : segment_frechet(p, 1, length(p))
+
+# No coordinates to round: the widths of virtual curves carry their own margins.
+width_rounding(::VCurve) = 0.0
+width_rounding(::DecideCurve{<:VCurve}) = 0.0
 
 function frechet_dist_upper_bound(P::VCurve, Q::VCurve)
     check_curves(P, Q, "frechet_dist_upper_bound"; min_vertices = 2)

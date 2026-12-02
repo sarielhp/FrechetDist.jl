@@ -251,7 +251,8 @@ SearchState() = SearchState(NTuple{2,Float64}[], NTuple{2,Float64}[], 0, 0, 0, 0
 
 """The work budget of a box search per cell of the diagram (see SearchState). On the
 decider benchmark of Bringmann, Künnemann and Nusser and the pairs of Conradi, van der Hoog
-and Rotenberg (thresholds d (1 ± 2^l), l = -22..2), no search uses half of it."""
+and Rotenberg (thresholds d (1 + 2^l), l = -22..2, and d (1 - 2^l), l = -22..-1), no search
+uses half of it."""
 const SEARCH_WORK = 16
 
 """The most splits on the recursion stack of a box search (see SearchState). The stack of a

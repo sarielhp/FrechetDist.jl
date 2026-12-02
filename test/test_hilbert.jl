@@ -216,4 +216,15 @@ end
     @test_throws ArgumentError FD.DecideCurve(U, FD.LazyBoxTree)
 end
 
+@testset "an end within r stays in the free interval" begin
+    # A segment 6e-9 long at distance 0.76: the law of cosines puts t0 far off, but the end
+    # a is within r, so the interval must contain it.
+    c, a = [0.0, 0.0], [0.7207043619468998, 0.2301314501063734]
+    b = [0.7207043670935946, 0.23013145311657765]
+    r = 0.7565548665228043
+    V = vcurve(HilbertSpace([c, a, b]), 1:3).pnts
+    lo, hi = FD.free_interval(V[1], V[2], V[3], r^2)
+    @test lo == 0.0 && lo <= hi
+end
+
 end

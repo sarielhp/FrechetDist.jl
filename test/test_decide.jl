@@ -380,4 +380,30 @@ end
     @test_throws ArgumentError frechet_c_compute_bisect(P, Q; atol = -1.0)
 end
 
+@testset "the upper bound far from the origin" begin
+    # A curve against its own chord, coordinates about 1e8 and distance about 0.68: the
+    # widths round to ulps of the coordinates, which the bound must allow for. Its
+    # distance is that of the middle vertex to the chord (computed in BigFloat).
+    a = Point{2,Float64}(1.0000000063337037e8, 7.700000030870542e7)
+    c = Point{2,Float64}(1.0000000128951783e8, 7.700000156755139e7)
+    b = Point{2,Float64}(1.0000000220946182e8, 7.700000135745926e7)
+    P, Q = PntSeq([a, c, b]), PntSeq([a, b])
+    d = setprecision(BigFloat, 256) do
+        A, B, C = big.(Vector(a)), big.(Vector(b)), big.(Vector(c))
+        v = B .- A
+        t = sum((C .- A) .* v) / sum(v .* v)
+        Float64(sqrt(sum((C .- A .- t .* v) .^ 2)))
+    end
+    for r in (d * (1 - 1e-8), d * (1 - 1e-10))
+        @test !FrechetDist.decide_free_space(FrechetDist.PointSpace(P.pnts, Q.pnts), r^2)
+        @test !frechet_c_decide_exact(P, Q, r)
+        @test !frechet_c_decide_exact(
+            FrechetDist.DecideCurve(P),
+            FrechetDist.DecideCurve(Q),
+            r,
+        )
+    end
+    @test frechet_c_decide_exact(P, Q, d * (1 + 1e-9))
+end
+
 end

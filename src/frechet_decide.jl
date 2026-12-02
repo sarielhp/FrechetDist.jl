@@ -74,6 +74,10 @@ end
     half = sqrt(gap / dd)
     lo = in_a ? 0.0 : max(t0 - half, nextfloat(0.0))
     hi = in_b ? 1.0 : min(t0 + half, prevfloat(1.0))
+    # An end within r stays in the interval, whatever the rounding of t0 (in a Hilbert
+    # space, on a segment much shorter than its distances to the vertex, t0 can be far off).
+    in_a && hi < 0.0 && (hi = 0.0)
+    in_b && lo > 1.0 && (lo = 1.0)
     return (Float64(lo), Float64(hi))
 end
 
@@ -249,11 +253,11 @@ function frechet_c_decide_exact(
     (fp_dist_sq(P[1], Q[1]) <= r_sq && fp_dist_sq(P[end], Q[end]) <= r_sq) ||
         return xp_by(:by_endpoints, false)
     # d_F(P, Q) is at most the endpoint distance plus the widths of the curves (O(n + m)).
-    # The margin covers the rounding of that bound, so a "yes" here is never wrong.
+    # The margins cover the rounding of that bound (see width_rounding).
     if xp_use(:upper_bound) &&
        (length(P) >= 2) &&
        (length(Q) >= 2) &&
-       frechet_dist_upper_bound(P, Q) * (1 + 1e-12) <= r
+       upper_bound_within(frechet_dist_upper_bound(P, Q), P, Q, Float64(r))
         return xp_by(:by_upper_bound, true)
     end
     return decide_simplified(P, Q, Float64(r), kind)
@@ -348,6 +352,24 @@ end
     ),
 )
 
+# The widths are computed in absolute coordinates (through the nearest point
+# a + t (b - a) of the spine), so they are accurate to a few ulps of the largest
+# coordinate, not of the width: far from the origin, against a small distance, that is
+# far above the relative margin. The bound therefore adds 4 sqrt(d) eps times the
+# largest coordinate per curve (the error measured is below 0.8 ulp of it in the plane).
+# The extra term is computed only when the bound passes without it. Curves of virtual
+# points have no coordinates; their widths carry margins of their own (0 here).
+width_rounding(P::GPntSeq) =
+    4.0 * eps(Float64) * sqrt(length(P[1])) * maximum(x -> Float64(maximum(abs, x)), P.pnts)
+width_rounding(A::DecideCurve) =
+    4.0 * eps(Float64) * sqrt(length(A.lo)) * max(maximum(abs, A.lo), maximum(abs, A.hi))
+
+# Whether the upper bound `u` on the distance of the curves is at most r, with margins.
+function upper_bound_within(u::Float64, A, B, r::Float64)::Bool
+    u * (1 + 1e-12) <= r || return false
+    return (u + width_rounding(A) + width_rounding(B)) * (1 + 1e-12) <= r
+end
+
 # frechet_c_decide_exact once the ends of the curves are within r of each other (e: the
 # larger of their squared distances). A function of its own, called only then: the
 # decisions settled at the endpoints (a third of the decider benchmark of Bringmann,
@@ -362,7 +384,7 @@ end
     if xp_use(:upper_bound) &&
        (length(P) >= 2) &&
        (length(Q) >= 2) &&
-       (A.width + B.width + sqrt(e)) * (1 + 1e-12) <= r
+       upper_bound_within(A.width + B.width + sqrt(e), A, B, r)
         return xp_by(:by_upper_bound, true)
     end
     return decide_simplified(P, Q, r, (A.tree, B.tree))
