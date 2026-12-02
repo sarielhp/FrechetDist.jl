@@ -237,6 +237,9 @@ end
             mismatches += frechet_c_decide_exact(A, B, r) != want
             mismatches += frechet_c_decide_exact(LA, LB, r) != want
             mismatches += frechet_c_decide_exact(SA, SB, r) != want
+            # Trees of two kinds: no box test, the same answers.
+            mismatches += frechet_c_decide_exact(LA, SB, r) != want
+            mismatches += frechet_c_decide_exact(SA, B, r) != want
         end
     end
     @test mismatches == 0

@@ -40,24 +40,24 @@ end
 # growing the steps on success and shrinking them on failure; at the smallest step, to
 # the closest of the next vertex pairs within r, as in greedy_vertex_walk. Such a walk
 # gives d_F(P, Q) <= r; false says nothing. Two walks, as in the filters of Bringmann,
-# Künnemann and Nusser: the first advances both curves at proportional rates
-# (proportional_walk), the second one curve at a time (one_curve_walk). Neither contains
-# the other: a walk on one curve can run it to its end while the other waits, which the
-# first avoids, and a walk on both cannot follow a matching that leaves the diagonal for
+# Künnemann and Nusser: the first advances one curve at a time (one_curve_walk), the
+# second both curves at proportional rates (proportional_walk). Neither contains the
+# other: a walk on one curve can run it to its end while the other waits, which the
+# second avoids, and a walk on both cannot follow a matching that leaves the diagonal for
 # long. lp and lq are the prefix lengths of the curves.
 function greedy_ball_walk(p, q, lp, lq, r::Float64)::Bool
     one_curve_walk(p, q, lp, lq, r)[1] && return true
     return proportional_walk(p, q, lp, lq, r)
 end
 
-# The second walk of greedy_ball_walk: whether it reaches the end, and the pair where it
+# The first walk of greedy_ball_walk: whether it reaches the end, and the pair where it
 # stops otherwise (where the curves stop being close, for far_from).
 function one_curve_walk(p, q, lp, lq, r::Float64)
     (xp_use(:ball_walk) && xp_use(:single_steps)) || return false, 1, 1
     return adaptive_walk(Val(false), (p, q), (lp, lq), r)
 end
 
-# The first walk of greedy_ball_walk.
+# The second walk of greedy_ball_walk.
 function proportional_walk(p, q, lp, lq, r::Float64)::Bool
     xp_use(:ball_walk) || return false
     return adaptive_walk(Val(true), (p, q), (lp, lq), r)[1]

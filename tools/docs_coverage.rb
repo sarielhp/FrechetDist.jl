@@ -17,6 +17,9 @@ PRIVATE = ['docs/private/'].freeze
 files = IO.popen(%w[git ls-files -co --exclude-standard], chdir: ROOT, &:readlines).map(&:chomp)
 files = files.select { |f| File.exist?(File.join(ROOT, f)) }.reject { |f| f.start_with?('src/', *PRIVATE) }
 text = Dir.glob(File.join(ROOT, 'docs/src/*.md')).map { |p| File.read(p) }.join("\n")
-missing = files.reject { |f| text.include?(f) || DIRECTORIES.any? { |d| f.start_with?(d) && text.include?(d) } }
+# A path is named when it appears whole, not as the tail of a longer path
+# (examples/Project.toml does not name Project.toml).
+named = ->(path) { text.match?(%r{(?<![\w./-])#{Regexp.escape(path)}(?![\w/-])}) }
+missing = files.reject { |f| named.call(f) || DIRECTORIES.any? { |d| f.start_with?(d) && named.call(d) } }
 abort "Files not named in docs/src/*.md (describe each in the appropriate page):\n  #{missing.join("\n  ")}" unless missing.empty?
 puts "docs coverage: all #{files.size} files outside src/ are described in docs/src"

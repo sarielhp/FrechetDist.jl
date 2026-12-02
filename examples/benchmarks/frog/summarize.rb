@@ -25,6 +25,7 @@ def read_results(dirs, set, prog)
   File.readlines(path).filter_map do |line|
     t = line.split
     next if t[2] == 'TOOBIG'
+    next warn("#{path}: #{line.chomp}") if t[2] == 'FAILED'
 
     timeout = t[2] == 'TIMEOUT'
     ["#{t[0]} #{t[1]}", Result.new(timeout ? nil : t[2].to_f, timeout ? TIMEOUT_MS : t[-1].to_f, timeout)]

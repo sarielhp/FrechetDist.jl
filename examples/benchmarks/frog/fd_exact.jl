@@ -14,7 +14,8 @@ for l in eachline(stdin)
     d = try
         frechet_c_compute_exact(P, Q; kw...)
     catch e
-        e isa ArgumentError || rethrow()
+        # Only the size check (check_quadratic_size) is TOOBIG; other errors stop the run.
+        (e isa ArgumentError && occursin("this machine has", e.msg)) || rethrow()
         println(a, " ", b, " TOOBIG")
         continue
     end

@@ -294,3 +294,16 @@ checked_tree(_, kind) = kind
 "The kind of tree the decision uses for the vertices p, by default (see SAUSAGE_TREE_DIM)."
 default_tree(p) =
     (!isempty(p) && box_dim(p) >= SAUSAGE_TREE_DIM) ? SausageTree : LazyBoxTree
+
+# box_full (frechet_decide_blocks.jl) on two sausage trees.
+function box_full(
+    bs::BoxSweep{S,<:SausageTree,<:SausageTree},
+    (u, _),
+    (v, _),
+    tested,
+)::Bool where {S}
+    (xp_use(:full_box) && (u, v) != tested) || return false
+    pieces_within(bs.tp, bs.tq, u, v, bs.sweep.r_sq) || return false
+    xp_add!(:boxes_full)
+    return true
+end

@@ -47,13 +47,22 @@ PROGRAMS = {
   'dijkstra' => ->(set) { ['timeout', TIMEOUT, File.join(BUILD, 'frog_driver'), 'dijkstra', SCALE[set].to_s, '1'] }
 }.freeze
 
-# The frog programs run once per pair, so that a timeout loses one pair only.
+# The frog programs run once per pair, so that a timeout loses one pair only. A run that
+# fails otherwise (a crash, the out-of-memory killer) gives "fileA fileB FAILED <status>".
 def run_per_pair(cmd, pairs, io)
   pairs.each do |pair|
     out, status = Open3.capture2(ENV_1T, *cmd, stdin_data: "#{pair}\n")
-    io.write(status.success? ? out : "#{pair} TIMEOUT\n")
+    io.write(per_pair_line(out, status, pair))
     io.flush
   end
+end
+
+# The output of one run: its own, or the TIMEOUT line (exit 124, from timeout) or FAILED.
+def per_pair_line(out, status, pair)
+  return out if status.success?
+  return "#{pair} TIMEOUT\n" if status.exitstatus == 124
+
+  "#{pair} FAILED #{status.exitstatus || status.termsig}\n"
 end
 
 def run_set(prog, set, out, count)

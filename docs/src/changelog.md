@@ -7,6 +7,14 @@ from one-off measurements that the benchmark script does not reproduce. The
 current, reproducible comparisons are in [Reproducing the benchmarks](@ref). An
 entry marked "old running times: see the archive" had its numbers moved there.
 
+v3.4.1 Release Notes
+====================
+Fixed:
+* `frechet_c_decide_exact` on prepared curves (`DecideCurve`) with trees of two kinds (one `SausageTree`, one box tree) threw a `MethodError` in the box search; such a pair now skips the test of free boxes, which needs two sausage trees, and gives the same answers.
+* Tests of the fallback of the box search: the recursion limit, curves in ℝ^64 (sausage trees), curves in a Hilbert space, and the exact distance where the search gives up (equal, bit for bit, to `method = :tables`); the tests pass on Julia 1.10.
+* Benchmark scripts: a frog run that fails other than by the timeout is recorded as `FAILED <status>`, not `TIMEOUT`, and `fd_exact.jl` reports `TOOBIG` only for the size check; the documentation check matches whole paths; the C++ port notes that it has no work budget.
+* Comments: the order of the two greedy walks.
+
 v3.4.0 Release Notes
 ====================
 Needs BasicCompGeometry 0.7.1.

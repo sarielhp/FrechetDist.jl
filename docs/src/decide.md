@@ -71,8 +71,8 @@ up once its work (the sides of the boxes it visits) exceeds 16 times the cells, 
 recursion 1,000 splits, and the plain sweep decides: the worst case is O(n m d). On the
 benchmarks of this page no search gives up. The constant is not small: on the zigzag the
 decision takes about 7.5 times as long as the plain sweep in the plane, and 20 to 80
-times as long in ℝ^64 (n from 4001 to 32001), where the search, before it gives up,
-reads the coordinates far less sequentially than the sweep.
+times as long in ℝ^64 (n from 4001 to 32001; the ratio grows with n although the work
+counted stays within the budget, likely from memory access, which was not isolated).
 
 ### Pieces of curves: boxes and sausages
 

@@ -547,15 +547,10 @@ const SPLIT_ONE_SIDE = 3
 # decide the exits of such a box for a few distances (free_run: from a free vertex, by
 # the balls of the pieces), as the search of Bringmann, Künnemann and Nusser does, which
 # has no such test; a test of every box (by the balls of its pieces) cost more than it
-# saved on their decider benchmark, where 3.5% of the boxes pass it.
-box_full(::BoxSweep{S,<:AbstractBoxTree,<:AbstractBoxTree}, _, _, _) where {S} = false
-
-function box_full(bs::BoxSweep, (u, _), (v, _), tested)::Bool
-    (xp_use(:full_box) && (u, v) != tested) || return false
-    pieces_within(bs.tp, bs.tq, u, v, bs.sweep.r_sq) || return false
-    xp_add!(:boxes_full)
-    return true
-end
+# saved on their decider benchmark, where 3.5% of the boxes pass it. Nor for trees of
+# two kinds (prepared curves of different trees): only two sausage trees have the test
+# (the method in frechet_decide_sausage.jl).
+box_full(::BoxSweep, _, _, _) = false
 
 # The exits in `need` that the sides decide (side_exit): returns the free runs of the top
 # and right sides (RUN_UNKNOWN for those not needed; the part reachable, for those

@@ -35,6 +35,12 @@ without it (5× slower). Run single-threaded (`OMP_NUM_THREADS=1`).
 
 ## Same decisions as the Julia code
 
+The port predates the work budget of the Julia box search (`SEARCH_WORK`,
+`SEARCH_DEPTH` in src/frechet_decide_blocks.jl, version 3.4.0), which gives up to the plain
+sweep on adversarial free space such as the zigzag of test/test_decide.jl. No query of
+the benchmarks here reaches it, so the decisions and counters below are unaffected; on
+such inputs the port still runs the quadratic search, with recursion n / 2 deep.
+
 The port does the same arithmetic as the compiled Julia code: where Julia's `@simd`
 loops fuse a product into an FMA (`free_interval`, in the two patterns of its two call
 sites, and the nearest points of the width), the port calls `std::fma`; nothing else is
