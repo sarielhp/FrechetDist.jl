@@ -16,7 +16,8 @@ function walk(rng, D, n)
 end
 
 static_seq(v) = PntSeq([Point{length(v[1]),Float64}(p) for p in v])
-vector_seq(v) = GPntSeq{AnyDim,Float64,Vector{Float64}}([Vector(p) for p in v])
+vector_seq(v) =
+    GPntSeq{BasicCompGeometry.AnyDim,Float64,Vector{Float64}}([Vector(p) for p in v])
 
 const FACTORS = (0.5, 0.999, 1 - 1e-9, 1 + 1e-9, 1.001, 2.0)
 
@@ -125,29 +126,65 @@ end
 # A zigzag against a short curve: the free part of the top side breaks every two
 # columns, so each split peels two columns off and the search alone takes time quadratic
 # in n, with recursion n / 2 deep (a stack overflow at n = 8001 before the work budget).
-function zigzag_pair(n)
+# Each segment of the short curve is cut into `k` (k >= 8: the recursion reaches
+# SEARCH_DEPTH before the work budget runs out).
+function zigzag_pair(n, k = 1)
     pt(x, y) = Point{2,Float64}(x, y)
     p = [pt(0.0, -0.9)]
-    for k in 2:(n-2)
-        push!(p, iseven(k) ? pt(-0.75, 0.0) : pt(0.75, 0.0))
+    for i in 2:(n-2)
+        push!(p, iseven(i) ? pt(-0.75, 0.0) : pt(0.75, 0.0))
     end
     push!(p, pt(0.6, -1.6), pt(0.0, 0.9))
-    q = [pt(0.0, y) for y in range(-1.5, 0.1; length = 10)]
-    push!(q, pt(-0.45, 0.35), pt(-0.9, 0.6))
+    q0 = [pt(0.0, y) for y in range(-1.5, 0.1; length = 10)]
+    push!(q0, pt(-0.45, 0.35), pt(-0.9, 0.6))
+    q = [q0[1]]
+    for i in 2:length(q0), t in 1:k
+        push!(q, q0[i-1] + (q0[i] - q0[i-1]) * (t / k))
+    end
     return p, q
 end
 
+# Why the last box search stopped: :finished, :budget or :depth.
+function search_stop()
+    state = task_local_storage()[FrechetDist.SearchState]
+    @test state.depth == 0
+    state.gave_up || return :finished
+    return state.work > state.budget ? :budget : :depth
+end
+
 @testset "the box search gives up to the plain sweep on a zigzag" begin
-    p, q = zigzag_pair(8001)
     # Swapped, the free space is not pathological: the search finishes on its own.
-    for (a, b, gives_up) in ((p, q, true), (q, p, false))
+    p, q = zigzag_pair(8001)
+    p2, q2 = zigzag_pair(4001, 16)
+    for (a, b, stop) in ((p, q, :budget), (q, p, :finished), (p2, q2, :depth))
         sweep = FrechetDist.decide_free_space(FrechetDist.PointSpace(a, b), 1.0)
         @test FrechetDist.decide_free_space_blocks(a, b, 1.0, FrechetDist.SWEEP_CELLS) ==
               sweep
-        state = task_local_storage()[FrechetDist.SearchState]
-        @test state.gave_up == gives_up
-        @test state.depth == 0
+        @test search_stop() == stop
         @test frechet_c_decide_exact(PntSeq(a), PntSeq(b), 1.0) == sweep
+    end
+end
+
+@testset "the fallback on sausage trees and in a Hilbert space" begin
+    p, q = zigzag_pair(4001)
+    sweep = FrechetDist.decide_free_space(FrechetDist.PointSpace(p, q), 1.0)
+    lift(v) = BasicCompGeometry.GPntSeq{BasicCompGeometry.AnyDim,Float64,Vector{Float64}}([
+        vcat(Vector(x), zeros(62)) for x in v
+    ])
+    @test frechet_c_decide_exact(lift(p), lift(q), 1.0) == sweep
+    @test search_stop() == :budget
+    S = BasicCompGeometry.HilbertSpace(vcat(p, q))
+    P = BasicCompGeometry.vcurve(S, 1:length(p))
+    Q = BasicCompGeometry.vcurve(S, length(p) .+ (1:length(q)))
+    @test frechet_c_decide_exact(P, Q, 1.0) == sweep
+    @test search_stop() == :budget
+end
+
+@testset "the exact distance where the box search gives up" begin
+    for k in (1, 8)
+        P, Q = PntSeq.(zigzag_pair(2001, k))
+        @test frechet_c_compute_exact(P, Q) ===
+              frechet_c_compute_exact(P, Q; method = :tables)
     end
 end
 

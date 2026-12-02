@@ -69,7 +69,10 @@ sweep: on a zigzag of n vertices against a curve of 12, each split peels off two
 and the search takes time quadratic in n, with recursion n / 2 deep. So a search gives
 up once its work (the sides of the boxes it visits) exceeds 16 times the cells, or its
 recursion 1,000 splits, and the plain sweep decides: the worst case is O(n m d). On the
-benchmarks of this page no search gives up.
+benchmarks of this page no search gives up. The constant is not small: on the zigzag the
+decision takes about 7.5 times as long as the plain sweep in the plane, and 20 to 80
+times as long in ℝ^64 (n from 4001 to 32001), where the search, before it gives up,
+reads the coordinates far less sequentially than the sweep.
 
 ### Pieces of curves: boxes and sausages
 
