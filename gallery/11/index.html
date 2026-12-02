@@ -1,0 +1,124 @@
+<head>
+<meta charset="UTF-8"><TITLE>output/gallery/11/</TITLE>
+<script>
+MathJax = { tex: { inlineMath: [['$','$'], ['\\(','\\)']] } };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js">
+</script>
+<script src="../player.js"></script>
+  <style>
+  table {
+     position: relative;
+  }
+  table::before,
+  table::after {
+     border: 1px solid #FFF;
+     content: "";
+     height: 100%;
+     position: absolute;
+     top: 0;
+     width: 6px;
+  }
+  table::before {
+     border-right: 0px;
+     left: -6px;
+  }
+  table::after {
+     border-left: 0px;
+     right: -6px;
+  }
+  td {
+     padding: 2px;
+     text-align: center;
+}
+table, th, td {
+border: 1px outset black;
+}
+</style>
+</head><body>
+<h1>Example of big curves (GPS tracks)</h1>
+<hr>
+
+<img src="curves.png" />
+<hr>
+<h2><a href="SweepDist/">SweepDist</a></h2>
+<hr>
+
+<table style = "border: 4px solid green; border-color: blue;">
+  <thead>
+    <tr class = "columnLabelRow">
+      <th style = "font-weight: bold; text-align: right;">Curves</th>
+      <th style = "font-weight: bold; text-align: right;"># Vertices</th>
+      <th style = "font-weight: bold; text-align: right;">Length</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr class = "dataRow">
+      <td style = "text-align: right;"><a href="poly_a.txt">P</a></td>
+      <td style = "text-align: right;">6323</td>
+      <td style = "text-align: right;">0.635664820322862</td>
+    </tr>
+    <tr class = "dataRow">
+      <td style = "text-align: right;"><a href="poly_b.txt">Q</a></td>
+      <td style = "text-align: right;">3111</td>
+      <td style = "text-align: right;">1.4965552931760755</td>
+    </tr>
+  </tbody>
+</table>
+
+<hr>
+<table style = "border: 4px solid green; border-color: blue;">
+  <thead>
+    <tr class = "columnLabelRow">
+      <th style = "font-weight: bold; text-align: right;">Distance</th>
+      <th style = "font-weight: bold; text-align: right;">Value</th>
+      <th style = "font-weight: bold; text-align: right;">Iters</th>
+      <th style = "font-weight: bold; text-align: right;">Time (s)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr class = "dataRow">
+      <td style = "text-align: right;">Fréchet, exact (<code>frechet_c_compute_exact</code>)</td>
+      <td style = "text-align: right;">1.2481323161556228</td>
+      <td style = "text-align: right;"></td>
+      <td style = "text-align: right;">0.315</td>
+    </tr>
+    <tr class = "dataRow">
+      <td style = "text-align: right;">Fréchet, within 1 + 10<sup>-5</sup> (<code>frechet_c_compute</code>)</td>
+      <td style = "text-align: right;">1.2481323161556228</td>
+      <td style = "text-align: right;">0</td>
+      <td style = "text-align: right;">0.0124</td>
+    </tr>
+  </tbody>
+</table>
+Times are wall-clock seconds of one run, single-threaded, on the machine that built the gallery (after compilation).
+
+<hr>
+
+
+<h2>Animation: Fréchet morphing</h2><div id="f_c_movie"></div>
+<script src="f_c_movie.js"></script>
+<p>
+This is the animation of the morphing computed 
+ that is both continuous and monotone.<p>
+
+
+
+
+<hr>
+<h2>Free space diagram heatmap:</h2>
+
+<img src="diagram.png" />
+
+<hr>
+<h2>Fréchet cont+monotone solution:</h2><img src="c_diagram.png">
+<hr>
+
+
+<h2>Animation: Fréchet morphing as morphing</h2><div id="ortho_c"></div>
+<script src="ortho_c.js"></script>
+<hr>
+
+2026-11-28 14:03:49
+
+</body>

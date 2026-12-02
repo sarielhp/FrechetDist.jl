@@ -1,0 +1,196 @@
+<head>
+<meta charset="UTF-8"><TITLE>SweepDist distances/morhpings</TITLE>
+<script>
+MathJax = { tex: { inlineMath: [['$','$'], ['\\(','\\)']] } };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js">
+</script>
+<script src="../../player.js"></script>
+  <style>
+  table {
+     position: relative;
+  }
+  table::before,
+  table::after {
+     border: 1px solid #FFF;
+     content: "";
+     height: 100%;
+     position: absolute;
+     top: 0;
+     width: 6px;
+  }
+  table::before {
+     border-right: 0px;
+     left: -6px;
+  }
+  table::after {
+     border-left: 0px;
+     right: -6px;
+  }
+  td {
+     padding: 2px;
+     text-align: center;
+}
+table, th, td {
+border: 1px outset black;
+}
+</style>
+</head><body>
+
+<h2>SweepDist (not necessarily monotone)</h2>
+
+<div id="SweepDist"></div>
+<script src="SweepDist.js"></script>
+
+<h2>SweepDist monotonize via refinement</h2>
+
+<div id="SweepDist_r_m"></div>
+<script src="SweepDist_r_m.js"></script>
+
+<h2>Level 000001 of SweepDist (splitting edges)<br>
+</h2>
+
+<div id="level_000001"></div>
+<script src="level_000001.js"></script>
+
+<h2>Level 000002 of SweepDist (splitting edges)<br>
+</h2>
+
+<div id="level_000002"></div>
+<script src="level_000002.js"></script>
+
+<h2>Level 000003 of SweepDist (splitting edges)<br>
+</h2>
+
+<div id="level_000003"></div>
+<script src="level_000003.js"></script>
+
+<h2>Level 000004 of SweepDist (splitting edges)<br>
+</h2>
+
+<div id="level_000004"></div>
+<script src="level_000004.js"></script>
+
+<h2>Level 000005 of SweepDist (splitting edges)<br>
+</h2>
+
+<div id="level_000005"></div>
+<script src="level_000005.js"></script>
+
+<h2>Level 000006 of SweepDist (splitting edges)<br>
+</h2>
+
+<div id="level_000006"></div>
+<script src="level_000006.js"></script>
+
+<h2>Level 000007 of SweepDist (splitting edges)<br>
+</h2>
+
+<div id="level_000007"></div>
+<script src="level_000007.js"></script>
+<hr>
+
+<h2>Original SweepDist
+<table>
+  <thead>
+    <tr class = "columnLabelRow">
+      <th style = "font-weight: bold; text-align: right;">Iteration</th>
+      <th style = "font-weight: bold; text-align: right;">Lower bound</th>
+      <th style = "font-weight: bold; text-align: right;">Upper bound</th>
+      <th style = "font-weight: bold; text-align: right;">Better UB</th>
+      <th style = "font-weight: bold; text-align: right;">#P</th>
+      <th style = "font-weight: bold; text-align: right;">#Q</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr class = "dataRow">
+      <td style = "text-align: right;">1</td>
+      <td style = "text-align: right;">19.257109671211786</td>
+      <td style = "text-align: right;">25.015878893445645</td>
+      <td style = "text-align: right;">23.8401580919675</td>
+      <td style = "text-align: right;">25</td>
+      <td style = "text-align: right;">37</td>
+    </tr>
+    <tr class = "dataRow">
+      <td style = "text-align: right;">2</td>
+      <td style = "text-align: right;">20.064549700839187</td>
+      <td style = "text-align: right;">23.05663027629051</td>
+      <td style = "text-align: right;">22.67460192582616</td>
+      <td style = "text-align: right;">49</td>
+      <td style = "text-align: right;">73</td>
+    </tr>
+    <tr class = "dataRow">
+      <td style = "text-align: right;">3</td>
+      <td style = "text-align: right;">20.4970368080062</td>
+      <td style = "text-align: right;">22.160971187029578</td>
+      <td style = "text-align: right;">22.050510269276383</td>
+      <td style = "text-align: right;">97</td>
+      <td style = "text-align: right;">145</td>
+    </tr>
+    <tr class = "dataRow">
+      <td style = "text-align: right;">4</td>
+      <td style = "text-align: right;">20.93008199548149</td>
+      <td style = "text-align: right;">21.772117413823022</td>
+      <td style = "text-align: right;">21.743125449274906</td>
+      <td style = "text-align: right;">193</td>
+      <td style = "text-align: right;">289</td>
+    </tr>
+    <tr class = "dataRow">
+      <td style = "text-align: right;">5</td>
+      <td style = "text-align: right;">21.227609800946627</td>
+      <td style = "text-align: right;">21.63332226435681</td>
+      <td style = "text-align: right;">21.62582464720159</td>
+      <td style = "text-align: right;">385</td>
+      <td style = "text-align: right;">577</td>
+    </tr>
+    <tr class = "dataRow">
+      <td style = "text-align: right;">6</td>
+      <td style = "text-align: right;">21.39657279387286</td>
+      <td style = "text-align: right;">21.59069133515533</td>
+      <td style = "text-align: right;">21.58878391152109</td>
+      <td style = "text-align: right;">769</td>
+      <td style = "text-align: right;">1153</td>
+    </tr>
+    <tr class = "dataRow">
+      <td style = "text-align: right;">7</td>
+      <td style = "text-align: right;">21.485799271374198</td>
+      <td style = "text-align: right;">21.581586081694848</td>
+      <td style = "text-align: right;">21.58110434912473</td>
+      <td style = "text-align: right;">1537</td>
+      <td style = "text-align: right;">2305</td>
+    </tr>
+    <tr class = "dataRow">
+      <td style = "text-align: right;">Sweep dist (orig): </td>
+      <td style = "text-align: right;"></td>
+      <td style = "text-align: right;"></td>
+      <td style = "text-align: right;">35.21399459652938</td>
+      <td style = "text-align: right;">19</td>
+      <td style = "text-align: right;">30</td>
+    </tr>
+    <tr class = "dataRow">
+      <td style = "text-align: right;">Sweep dist r_mono: </td>
+      <td style = "text-align: right;"></td>
+      <td style = "text-align: right;"></td>
+      <td style = "text-align: right;">23.8401580919675</td>
+      <td style = "text-align: right;">25</td>
+      <td style = "text-align: right;">37</td>
+    </tr>
+    <tr class = "dataRow">
+      <td style = "text-align: right;">Sweep dist r_mono_2: </td>
+      <td style = "text-align: right;"></td>
+      <td style = "text-align: right;"></td>
+      <td style = "text-align: right;">21.61950574970919</td>
+      <td style = "text-align: right;">61</td>
+      <td style = "text-align: right;">61</td>
+    </tr>
+  </tbody>
+</table>
+
+
+<hr>
+
+<hr>
+
+2026-11-28 14:03:14
+
+</body>

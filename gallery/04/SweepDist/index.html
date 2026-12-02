@@ -1,0 +1,210 @@
+<head>
+<meta charset="UTF-8"><TITLE>SweepDist distances/morhpings</TITLE>
+<script>
+MathJax = { tex: { inlineMath: [['$','$'], ['\\(','\\)']] } };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js">
+</script>
+<script src="../../player.js"></script>
+  <style>
+  table {
+     position: relative;
+  }
+  table::before,
+  table::after {
+     border: 1px solid #FFF;
+     content: "";
+     height: 100%;
+     position: absolute;
+     top: 0;
+     width: 6px;
+  }
+  table::before {
+     border-right: 0px;
+     left: -6px;
+  }
+  table::after {
+     border-left: 0px;
+     right: -6px;
+  }
+  td {
+     padding: 2px;
+     text-align: center;
+}
+table, th, td {
+border: 1px outset black;
+}
+</style>
+</head><body>
+
+<h2>SweepDist (not necessarily monotone)</h2>
+
+<div id="SweepDist"></div>
+<script src="SweepDist.js"></script>
+
+<h2>SweepDist monotonize via refinement</h2>
+
+<div id="SweepDist_r_m"></div>
+<script src="SweepDist_r_m.js"></script>
+
+<h2>Level 000001 of SweepDist (splitting edges)<br>
+</h2>
+
+<div id="level_000001"></div>
+<script src="level_000001.js"></script>
+
+<h2>Level 000002 of SweepDist (splitting edges)<br>
+</h2>
+
+<div id="level_000002"></div>
+<script src="level_000002.js"></script>
+
+<h2>Level 000003 of SweepDist (splitting edges)<br>
+</h2>
+
+<div id="level_000003"></div>
+<script src="level_000003.js"></script>
+
+<h2>Level 000004 of SweepDist (splitting edges)<br>
+</h2>
+
+<div id="level_000004"></div>
+<script src="level_000004.js"></script>
+
+<h2>Level 000005 of SweepDist (splitting edges)<br>
+</h2>
+
+<div id="level_000005"></div>
+<script src="level_000005.js"></script>
+
+<h2>Level 000006 of SweepDist (splitting edges)<br>
+</h2>
+
+<div id="level_000006"></div>
+<script src="level_000006.js"></script>
+
+<h2>Level 000007 of SweepDist (splitting edges)<br>
+</h2>
+
+<div id="level_000007"></div>
+<script src="level_000007.js"></script>
+
+<h2>Level 000008 of SweepDist (splitting edges)<br>
+</h2>
+
+<div id="level_000008"></div>
+<script src="level_000008.js"></script>
+<hr>
+
+<h2>Original SweepDist
+<table>
+  <thead>
+    <tr class = "columnLabelRow">
+      <th style = "font-weight: bold; text-align: right;">Iteration</th>
+      <th style = "font-weight: bold; text-align: right;">Lower bound</th>
+      <th style = "font-weight: bold; text-align: right;">Upper bound</th>
+      <th style = "font-weight: bold; text-align: right;">Better UB</th>
+      <th style = "font-weight: bold; text-align: right;">#P</th>
+      <th style = "font-weight: bold; text-align: right;">#Q</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr class = "dataRow">
+      <td style = "text-align: right;">1</td>
+      <td style = "text-align: right;">0.24142135623730954</td>
+      <td style = "text-align: right;">1.4485281374238572</td>
+      <td style = "text-align: right;">1.4485281374238572</td>
+      <td style = "text-align: right;">2</td>
+      <td style = "text-align: right;">2</td>
+    </tr>
+    <tr class = "dataRow">
+      <td style = "text-align: right;">2</td>
+      <td style = "text-align: right;">0.7571067811865475</td>
+      <td style = "text-align: right;">1.448528137423857</td>
+      <td style = "text-align: right;">1.4309176401360295</td>
+      <td style = "text-align: right;">3</td>
+      <td style = "text-align: right;">3</td>
+    </tr>
+    <tr class = "dataRow">
+      <td style = "text-align: right;">3</td>
+      <td style = "text-align: right;">1.028652351319076</td>
+      <td style = "text-align: right;">1.42529419338261</td>
+      <td style = "text-align: right;">1.411205012893816</td>
+      <td style = "text-align: right;">5</td>
+      <td style = "text-align: right;">5</td>
+    </tr>
+    <tr class = "dataRow">
+      <td style = "text-align: right;">4</td>
+      <td style = "text-align: right;">1.175225690176741</td>
+      <td style = "text-align: right;">1.388231939806725</td>
+      <td style = "text-align: right;">1.3802060233986113</td>
+      <td style = "text-align: right;">9</td>
+      <td style = "text-align: right;">9</td>
+    </tr>
+    <tr class = "dataRow">
+      <td style = "text-align: right;">5</td>
+      <td style = "text-align: right;">1.257973147789482</td>
+      <td style = "text-align: right;">1.3671990033961992</td>
+      <td style = "text-align: right;">1.3649630954349443</td>
+      <td style = "text-align: right;">17</td>
+      <td style = "text-align: right;">17</td>
+    </tr>
+    <tr class = "dataRow">
+      <td style = "text-align: right;">6</td>
+      <td style = "text-align: right;">1.3032840746234307</td>
+      <td style = "text-align: right;">1.3585105370001138</td>
+      <td style = "text-align: right;">1.3578794306880453</td>
+      <td style = "text-align: right;">33</td>
+      <td style = "text-align: right;">33</td>
+    </tr>
+    <tr class = "dataRow">
+      <td style = "text-align: right;">7</td>
+      <td style = "text-align: right;">1.3271722559682133</td>
+      <td style = "text-align: right;">1.354922223863705</td>
+      <td style = "text-align: right;">1.3547628452601441</td>
+      <td style = "text-align: right;">65</td>
+      <td style = "text-align: right;">65</td>
+    </tr>
+    <tr class = "dataRow">
+      <td style = "text-align: right;">8</td>
+      <td style = "text-align: right;">1.339415751419014</td>
+      <td style = "text-align: right;">1.3533253207429552</td>
+      <td style = "text-align: right;">1.353285306353634</td>
+      <td style = "text-align: right;">129</td>
+      <td style = "text-align: right;">129</td>
+    </tr>
+    <tr class = "dataRow">
+      <td style = "text-align: right;">Sweep dist (orig): </td>
+      <td style = "text-align: right;"></td>
+      <td style = "text-align: right;"></td>
+      <td style = "text-align: right;">1.4485281374238572</td>
+      <td style = "text-align: right;">2</td>
+      <td style = "text-align: right;">2</td>
+    </tr>
+    <tr class = "dataRow">
+      <td style = "text-align: right;">Sweep dist r_mono: </td>
+      <td style = "text-align: right;"></td>
+      <td style = "text-align: right;"></td>
+      <td style = "text-align: right;">1.4485281374238572</td>
+      <td style = "text-align: right;">2</td>
+      <td style = "text-align: right;">2</td>
+    </tr>
+    <tr class = "dataRow">
+      <td style = "text-align: right;">Sweep dist r_mono_2: </td>
+      <td style = "text-align: right;"></td>
+      <td style = "text-align: right;"></td>
+      <td style = "text-align: right;">1.4485281374238572</td>
+      <td style = "text-align: right;">3</td>
+      <td style = "text-align: right;">3</td>
+    </tr>
+  </tbody>
+</table>
+
+
+<hr>
+
+<hr>
+
+2026-11-28 14:02:52
+
+</body>

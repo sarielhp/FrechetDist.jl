@@ -1,0 +1,90 @@
+<head>
+<meta charset="UTF-8"><TITLE>FrechetDist.jl: examples</TITLE>
+<script>
+MathJax = { tex: { inlineMath: [['$','$'], ['\\(','\\)']] } };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js">
+</script>
+<script src="player.js"></script>
+  <style>
+  table {
+     position: relative;
+  }
+  table::before,
+  table::after {
+     border: 1px solid #FFF;
+     content: "";
+     height: 100%;
+     position: absolute;
+     top: 0;
+     width: 6px;
+  }
+  table::before {
+     border-right: 0px;
+     left: -6px;
+  }
+  table::after {
+     border-left: 0px;
+     right: -6px;
+  }
+  td {
+     padding: 2px;
+     text-align: center;
+}
+table, th, td {
+border: 1px outset black;
+}
+</style>
+</head><body>
+<h1>FrechetDist.jl: examples</h1>
+<p>Pairs of curves, and the distances and morphings that <a href="https://github.com/sarielhp/FrechetDist.jl">FrechetDist.jl</a> computes for them. Made by <code>examples/webpage/generate_examples.jl</code>; see the <a href="../dev/">manual</a>.</p>
+<p>For each example: the number of vertices of the two curves, their exact Fréchet distance, and the time (in seconds) of <code>frechet_c_compute_exact</code> (exact) and of <code>frechet_c_compute</code> (within a factor 1 + 10<sup>-5</sup>). Times are wall-clock seconds of one run, single-threaded, on the machine that built the gallery (after compilation).</p>
+<table>
+<tr><th>Curves</th><th>Example</th><th>#P</th><th>#Q</th><th>Distance</th><th>Exact (s)</th><th>frechet_c_compute (s)</th></tr>
+<tr><td><a href="01/"><img src="01/curves.png" width="200"></a></td><td style="text-align:left"><a href="01/">Example 1</a></td><td>2</td><td>5</td><td>1.35</td><td>0.000121</td><td>0.000123</td></tr>
+<tr><td><a href="02/"><img src="02/curves.png" width="200"></a></td><td style="text-align:left"><a href="02/">Example 2</a></td><td>2</td><td>5</td><td>1</td><td>6.8e-05</td><td>0.000135</td></tr>
+<tr><td><a href="03/"><img src="03/curves.png" width="200"></a></td><td style="text-align:left"><a href="03/">Example 3</a></td><td>8</td><td>8</td><td>0.7</td><td>0.000139</td><td>0.000822</td></tr>
+<tr><td><a href="04/"><img src="04/curves.png" width="200"></a></td><td style="text-align:left"><a href="04/">Example 4</a></td><td>2</td><td>2</td><td>1.1</td><td>6.67e-05</td><td>0.000117</td></tr>
+<tr><td><a href="05/"><img src="05/curves.png" width="200"></a></td><td style="text-align:left"><a href="05/">Example 5</a></td><td>9</td><td>9</td><td>0.712551</td><td>0.000138</td><td>0.00618</td></tr>
+<tr><td><a href="06/"><img src="06/curves.png" width="200"></a></td><td style="text-align:left"><a href="06/">Example 6: Refinement in action</a></td><td>19</td><td>30</td><td>0.921199</td><td>0.000287</td><td>0.00591</td></tr>
+<tr><td><a href="07/"><img src="07/curves.png" width="200"></a></td><td style="text-align:left"><a href="07/">Example 7</a></td><td>2</td><td>2</td><td>5.30754</td><td>6.97e-05</td><td>0.000134</td></tr>
+<tr><td><a href="08/"><img src="08/curves.png" width="200"></a></td><td style="text-align:left"><a href="08/">Example 8 (3)</a></td><td>6</td><td>2</td><td>0.635316</td><td>0.000106</td><td>0.00192</td></tr>
+<tr><td><a href="09/"><img src="09/curves.png" width="200"></a></td><td style="text-align:left"><a href="09/">Example 9 (double zig-zag 3+4)</a></td><td>5</td><td>6</td><td>1.59838</td><td>0.000125</td><td>0.00361</td></tr>
+<tr><td><a href="10/"><img src="10/curves.png" width="200"></a></td><td style="text-align:left"><a href="10/">Example 10</a></td><td>6</td><td>9</td><td>0.823688</td><td>0.000142</td><td>0.00241</td></tr>
+<tr><td><a href="11/"><img src="11/curves.png" width="200"></a></td><td style="text-align:left"><a href="11/">Example of big curves (GPS tracks)</a></td><td>6323</td><td>3111</td><td>1.24813</td><td>0.315</td><td>0.0124</td></tr>
+<tr><td><a href="12/"><img src="12/curves.png" width="200"></a></td><td style="text-align:left"><a href="12/">Example of close curves (GPS tracks)</a></td><td>269</td><td>278</td><td>0.000296604</td><td>0.00351</td><td>0.00103</td></tr>
+<tr><td><a href="13/"><img src="13/curves.png" width="200"></a></td><td style="text-align:left"><a href="13/">Example 13 (7 fixed)</a></td><td>4</td><td>4</td><td>4.8</td><td>7e-05</td><td>0.000126</td></tr>
+<tr><td><a href="14/"><img src="14/curves.png" width="200"></a></td><td style="text-align:left"><a href="14/">Example 14 the lone zigzag: Refinement in action</a></td><td>19</td><td>2</td><td>0.921199</td><td>0.000182</td><td>0.00255</td></tr>
+<tr><td><a href="15/"><img src="15/curves.png" width="200"></a></td><td style="text-align:left"><a href="15/">Example 15</a></td><td>7</td><td>16</td><td>0.654581</td><td>7.42e-05</td><td>0.000154</td></tr>
+<tr><td><a href="16/"><img src="16/curves.png" width="200"></a></td><td style="text-align:left"><a href="16/">Example 16</a></td><td>211</td><td>41</td><td>1.15858</td><td>0.000582</td><td>0.000454</td></tr>
+<tr><td><a href="17/"><img src="17/curves.png" width="200"></a></td><td style="text-align:left"><a href="17/">Example 17</a></td><td>203</td><td>202</td><td>2.98329</td><td>0.0189</td><td>0.000512</td></tr>
+<tr><td><a href="18/"><img src="18/curves.png" width="200"></a></td><td style="text-align:left"><a href="18/">Example 18</a></td><td>4</td><td>4</td><td>2.82812</td><td>0.000114</td><td>0.000114</td></tr>
+<tr><td><a href="19/"><img src="19/curves.png" width="200"></a></td><td style="text-align:left"><a href="19/">Example of birds migration (GPS tracks)</a></td><td>10406</td><td>8758</td><td>6.83996</td><td>1.28</td><td>0.106</td></tr>
+<tr><td><a href="20/"><img src="20/curves.png" width="200"></a></td><td style="text-align:left"><a href="20/">Example II of birds migration (GPS tracks)</a></td><td>12484</td><td>16672</td><td>8.37798</td><td>3.07</td><td>0.69</td></tr>
+<tr><td><a href="21/"><img src="21/curves.png" width="200"></a></td><td style="text-align:left"><a href="21/">Example III of birds migration (GPS tracks)</a></td><td>22316</td><td>4613</td><td>15.1543</td><td>1.61</td><td>0.289</td></tr>
+<tr><td><a href="22/"><img src="22/curves.png" width="200"></a></td><td style="text-align:left"><a href="22/">Paper example 1 (birds: 1787_1 vs 1797_1</a></td><td>10406</td><td>11821</td><td>5.94132</td><td>1.69</td><td>0.13</td></tr>
+<tr><td><a href="23/"><img src="23/curves.png" width="200"></a></td><td style="text-align:left"><a href="23/">Paper example 2 (birds: 2307_3 vs 2859_3</a></td><td>4694</td><td>8488</td><td>30.6589</td><td>0.64</td><td>0.0345</td></tr>
+<tr><td><a href="24/"><img src="24/curves.png" width="200"></a></td><td style="text-align:left"><a href="24/">Paper example 3 (birds: 2322_2 vs 1793_4</a></td><td>22316</td><td>4613</td><td>15.1543</td><td>1.65</td><td>0.318</td></tr>
+<tr><td><a href="25/"><img src="25/curves.png" width="200"></a></td><td style="text-align:left"><a href="25/">Paper example 4: GeoLife 20080928160000 / 20081219114010</a></td><td>56730</td><td>91743</td><td>16.338</td><td>0.00164</td><td>2.33</td></tr>
+<tr><td><a href="26/"><img src="26/curves.png" width="200"></a></td><td style="text-align:left"><a href="26/">Paper example 5: GeoLife 20090708221430 / 20090712044248</a></td><td>6103</td><td>9593</td><td>3.29655</td><td>0.936</td><td>8.88</td></tr>
+<tr><td><a href="27/"><img src="27/curves.png" width="200"></a></td><td style="text-align:left"><a href="27/">Paper example 6: Pigeons RH887_1 / RH887_11</a></td><td>2702</td><td>1473</td><td>0.0211905</td><td>0.0596</td><td>0.0146</td></tr>
+<tr><td><a href="28/"><img src="28/curves.png" width="200"></a></td><td style="text-align:left"><a href="28/">Paper example 7: Pigeons C369_5 / C873_6</a></td><td>1068</td><td>1071</td><td>0.000371949</td><td>0.0206</td><td>0.00413</td></tr>
+<tr><td><a href="29/"><img src="29/curves.png" width="200"></a></td><td style="text-align:left"><a href="29/">Paper example 8: Pigeons C360_10 / C480_9</a></td><td>864</td><td>1168</td><td>0.00754675</td><td>0.0153</td><td>0.0106</td></tr>
+<tr><td><a href="30/"><img src="30/curves.png" width="200"></a></td><td style="text-align:left"><a href="30/">Example 30: ZigZag does not math a Zag</a></td><td>2</td><td>4</td><td>2.0249</td><td>0.0001</td><td>0.00181</td></tr>
+<tr><td><a href="31/"><img src="31/curves.png" width="200"></a></td><td style="text-align:left"><a href="31/">Example 31:Inverse hearts</a></td><td>315</td><td>315</td><td>12</td><td>1.33e-05</td><td>0.00159</td></tr>
+<tr><td><a href="32/"><img src="32/curves.png" width="200"></a></td><td style="text-align:left"><a href="32/">Example 32</a></td><td>2</td><td>5</td><td>1.35</td><td>0.000133</td><td>0.000139</td></tr>
+<tr><td><a href="33/"><img src="33/curves.png" width="200"></a></td><td style="text-align:left"><a href="33/">Example 33</a></td><td>2</td><td>9</td><td>0.533864</td><td>0.000129</td><td>0.00343</td></tr>
+<tr><td><a href="34/"><img src="34/curves.png" width="200"></a></td><td style="text-align:left"><a href="34/">Example 34</a></td><td>42</td><td>165</td><td>1.31091</td><td>0.00041</td><td>0.00103</td></tr>
+<tr><td><a href="35/"><img src="35/curves.png" width="200"></a></td><td style="text-align:left"><a href="35/">Example 35: Zig zag zog</a></td><td>15</td><td>16</td><td>0.420633</td><td>0.000291</td><td>not run</td></tr>
+<tr><td><a href="36/"><img src="36/curves.png" width="200"></a></td><td style="text-align:left"><a href="36/">Example 36</a></td><td>6</td><td>12</td><td>0.514227</td><td>0.000231</td><td>15.2</td></tr>
+<tr><td><a href="37/"><img src="37/curves.png" width="200"></a></td><td style="text-align:left"><a href="37/">Example 37</a></td><td>137</td><td>125</td><td>17.6344</td><td>0.000838</td><td>0.0727</td></tr>
+<tr><td><a href="38/"><img src="38/curves.png" width="200"></a></td><td style="text-align:left"><a href="38/">Example 38</a></td><td>730</td><td>731</td><td>0.263647</td><td>0.0379</td><td>0.0224</td></tr>
+<tr><td><a href="39/"><img src="39/curves.png" width="200"></a></td><td style="text-align:left"><a href="39/">Example 39</a></td><td>82</td><td>1024</td><td>0.698925</td><td>0.00511</td><td>0.00543</td></tr>
+<tr><td><a href="40/"><img src="40/curves.png" width="200"></a></td><td style="text-align:left"><a href="40/">Example 40</a></td><td>9</td><td>11</td><td>0.101272</td><td>0.000167</td><td>0.000479</td></tr>
+<tr><td><a href="41/"><img src="41/curves.png" width="200"></a></td><td style="text-align:left"><a href="41/">Example 41</a></td><td>15</td><td>18</td><td>0.103846</td><td>0.000296</td><td>0.00241</td></tr>
+</table>
+<hr>
+
+2026-11-28 14:16:54
+
+</body>

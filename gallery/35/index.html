@@ -1,0 +1,52 @@
+<head>
+<meta charset="UTF-8"><TITLE>output/gallery/35/</TITLE>
+<script>
+MathJax = { tex: { inlineMath: [['$','$'], ['\\(','\\)']] } };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js">
+</script>
+<script src="../player.js"></script>
+  <style>
+  table {
+     position: relative;
+  }
+  table::before,
+  table::after {
+     border: 1px solid #FFF;
+     content: "";
+     height: 100%;
+     position: absolute;
+     top: 0;
+     width: 6px;
+  }
+  table::before {
+     border-right: 0px;
+     left: -6px;
+  }
+  table::after {
+     border-left: 0px;
+     right: -6px;
+  }
+  td {
+     padding: 2px;
+     text-align: center;
+}
+table, th, td {
+border: 1px outset black;
+}
+</style>
+</head><body>
+<h1>Example 35: Zig zag zog</h1>
+<hr>
+<img src="curves.png" />
+<hr>
+Only the exact distance is computed on this pair. <code>frechet_c_compute</code> is very slow on it: its refinement (<code>frechet_c_approx</code>) keeps growing the two zig-zags, of 15 and 16 vertices. On the machine that built the gallery it took 947 seconds and about 10 GB of memory (single-threaded, measured on 2026-11-28), against under a millisecond for <code>frechet_c_compute_exact</code> (below). The page is kept as a record of the limits of that refinement. The full page, with <code>frechet_c_compute</code> and the morphings, can be built with <code>julia --project=examples examples/webpage/generate_examples.jl full35</code>; this is not recommended (well over half an hour, and more than 10 GB of memory).
+<hr>
+<table><tr><th>Curves</th><th># Vertices</th></tr><tr><td><a href="poly_a.txt">P</a></td><td>15</td></tr><tr><td><a href="poly_b.txt">Q</a></td><td>16</td></tr></table><hr>
+<table><tr><th>Distance</th><th>Value</th><th>Time (s)</th></tr><tr><td>Fréchet, exact (<code>frechet_c_compute_exact</code>)</td><td>0.4206326985359075</td><td>0.000291</td></tr></table>
+Times are wall-clock seconds of one run, single-threaded, on the machine that built the gallery (after compilation).
+<hr>
+
+2026-11-28 14:16:54
+
+</body>

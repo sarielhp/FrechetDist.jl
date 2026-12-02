@@ -1,0 +1,178 @@
+<head>
+<meta charset="UTF-8"><TITLE>output/gallery/12/</TITLE>
+<script>
+MathJax = { tex: { inlineMath: [['$','$'], ['\\(','\\)']] } };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js">
+</script>
+<script src="../player.js"></script>
+  <style>
+  table {
+     position: relative;
+  }
+  table::before,
+  table::after {
+     border: 1px solid #FFF;
+     content: "";
+     height: 100%;
+     position: absolute;
+     top: 0;
+     width: 6px;
+  }
+  table::before {
+     border-right: 0px;
+     left: -6px;
+  }
+  table::after {
+     border-left: 0px;
+     right: -6px;
+  }
+  td {
+     padding: 2px;
+     text-align: center;
+}
+table, th, td {
+border: 1px outset black;
+}
+</style>
+</head><body>
+<h1>Example of close curves (GPS tracks)</h1>
+<hr>
+
+<img src="curves.png" />
+<hr>
+<h2><a href="SweepDist/">SweepDist</a></h2>
+<hr>
+
+
+<!--- NOTE START --->
+An example of two GPS tracks from <a href="https://www.microsoft.com/en-us/research/publication/geolife-gps-trajectory-dataset-user-guide/">GeoLife GPS Trajectories</a> that are close together. 
+This is an example where the retractable Fréchet
+ algorithm axplores only tiny fraction of the  diagram, 
+yielding a near linear running time in this case.
+
+<!--- NOTE END --->
+<hr>
+<table style = "border: 4px solid green; border-color: blue;">
+  <thead>
+    <tr class = "columnLabelRow">
+      <th style = "font-weight: bold; text-align: right;">Curves</th>
+      <th style = "font-weight: bold; text-align: right;"># Vertices</th>
+      <th style = "font-weight: bold; text-align: right;">Length</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr class = "dataRow">
+      <td style = "text-align: right;"><a href="poly_a.txt">P</a></td>
+      <td style = "text-align: right;">269</td>
+      <td style = "text-align: right;">0.029280854248881116</td>
+    </tr>
+    <tr class = "dataRow">
+      <td style = "text-align: right;"><a href="poly_b.txt">Q</a></td>
+      <td style = "text-align: right;">278</td>
+      <td style = "text-align: right;">0.028913049501976228</td>
+    </tr>
+  </tbody>
+</table>
+
+<hr>
+<table style = "border: 4px solid green; border-color: blue;">
+  <thead>
+    <tr class = "columnLabelRow">
+      <th style = "font-weight: bold; text-align: right;">Distance</th>
+      <th style = "font-weight: bold; text-align: right;">Value</th>
+      <th style = "font-weight: bold; text-align: right;">Iters</th>
+      <th style = "font-weight: bold; text-align: right;">Time (s)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr class = "dataRow">
+      <td style = "text-align: right;">Fréchet, exact (<code>frechet_c_compute_exact</code>)</td>
+      <td style = "text-align: right;">0.0002966043155438105</td>
+      <td style = "text-align: right;"></td>
+      <td style = "text-align: right;">0.00351</td>
+    </tr>
+    <tr class = "dataRow">
+      <td style = "text-align: right;">Fréchet, within 1 + 10<sup>-5</sup> (<code>frechet_c_compute</code>)</td>
+      <td style = "text-align: right;">0.0002966043155438105</td>
+      <td style = "text-align: right;">0</td>
+      <td style = "text-align: right;">0.00103</td>
+    </tr>
+  </tbody>
+</table>
+Times are wall-clock seconds of one run, single-threaded, on the machine that built the gallery (after compilation).
+
+<hr>
+
+
+<h2>Animation: Fréchet morphing</h2><div id="f_c_movie"></div>
+<script src="f_c_movie.js"></script>
+<p>
+This is the animation of the morphing computed 
+ that is both continuous and monotone.<p>
+
+
+
+
+<hr>
+<h2>Free space diagram heatmap:</h2>
+
+<img src="diagram.png" />
+
+<hr>
+<h2>Fréchet cont+monotone solution:</h2><img src="c_diagram.png">
+<hr>
+<h1>Discrete Fréchet</h1>
+
+<img src="polygons_sampled.png">
+
+
+<p>
+
+The resulting morphing - extended to continuous:
+
+<p>
+
+<div id="discrete_frechet"></div>
+<script src="discrete_frechet.js"></script>
+<p>
+Specifically, to get a smooth animation, the 
+ leash is shown as moving continuously, by 
+ interpolating between the discrete locations.
+<p>
+
+
+<hr>
+
+
+<h3>The discrete retractable version</h3>
+
+
+
+
+<div id="discrete_r_frechet"></div>
+<script src="discrete_r_frechet.js"></script>
+<hr>
+
+
+<h3>The discrete dynamic time warping</h3>
+
+
+
+
+<div id="d_dtw"></div>
+<script src="d_dtw.js"></script>
+<hr>
+P # vertices: 269<br>
+P # vertices: 278<br>
+DFréchet iters         : 74782<br>
+Retract DFréchet iters : 1144<br>
+
+
+<h2>Animation: Fréchet morphing as morphing</h2><div id="ortho_c"></div>
+<script src="ortho_c.js"></script>
+<hr>
+
+2026-11-28 14:03:50
+
+</body>
