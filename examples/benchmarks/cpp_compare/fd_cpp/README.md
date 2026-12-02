@@ -41,6 +41,12 @@ sweep on adversarial free space such as the zigzag of test/test_decide.jl. No qu
 the benchmarks here reaches it, so the decisions and counters below are unaffected; on
 such inputs the port still runs the quadratic search, with recursion n / 2 deep.
 
+The port also predates the rounding term of the upper bound (`width_rounding` in
+src/frechet_decide.jl, version 3.4.2): its bound has only the relative margin 1e-12, and
+can answer yes just below the distance on curves far from the origin (coordinates about
+1e4 times the distance or more). No query of the benchmarks here is that close, so the
+answers below are unaffected.
+
 The port does the same arithmetic as the compiled Julia code: where Julia's `@simd`
 loops fuse a product into an FMA (`free_interval`, in the two patterns of its two call
 sites, and the nearest points of the width), the port calls `std::fma`; nothing else is

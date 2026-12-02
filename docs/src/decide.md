@@ -166,9 +166,10 @@ timed, for both: the bounding box and the prefix lengths (BKN), and also the tre
 boxes of its pieces (FrechetDist). Three machines: AMD Ryzen 7 5700G (g++ 16.2),
 Qualcomm Snapdragon X Elite (ARM64, Linux under WSL2, g++ 16.2) and Intel Core Ultra 7
 265 (g++ 13.3, on a performance core); Julia 1.13.4. Every answer is right: those of the
-port are the same as BKN's on all 897,000 queries of their benchmark, those of the Julia
-package on the 120,000 of 40 files per dataset (`reproduce.rb decider`), and both give
-the known answer on the others.
+port and of the Julia package are the same as BKN's on all 897,000 queries of their
+benchmark (the Julia package checked against the port's answers on 2026-12-01, version
+3.4.2-dev; `reproduce.rb decider` checks it on the 120,000 of 40 files per dataset), and
+both give the known answer on the others.
 
 ![The speedup over BKN per set and machine](assets/decider_speedup.svg)
 
